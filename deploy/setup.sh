@@ -35,8 +35,15 @@ if ! kubectl -n churn get secret churn-tls >/dev/null 2>&1; then
   kubectl -n churn create secret tls churn-tls --key="$tmp/key" --cert="$tmp/cert"
 fi
 kubectl apply -f deploy/argocd/project.yaml
-revision=$(git ls-remote --exit-code https://github.com/Ranee60m/ai381-portfolio.git refs/heads/main | cut -f1)
-kubectl apply -f deploy/argocd/application.yaml
+if [[ -n "${VERIFY_REVISION:-}" ]]; then
+  # Only disposable verification clusters pin a revision. The local lab follows main.
+  revision=$VERIFY_REVISION
+  [[ "$revision" =~ ^[0-9a-f]{40}$ && "$revision" == "$(git rev-parse HEAD)" ]] || exit 1
+  sed "s/targetRevision: main/targetRevision: $revision/" deploy/argocd/application.yaml | kubectl apply -f -
+else
+  revision=$(git ls-remote --exit-code https://github.com/Ranee60m/ai381-portfolio.git refs/heads/main | cut -f1)
+  kubectl apply -f deploy/argocd/application.yaml
+fi
 kubectl -n argocd annotate application churn-api argocd.argoproj.io/refresh=hard --overwrite
 kubectl -n argocd wait application/churn-api --for=jsonpath='{.status.sync.revision}'="$revision" --timeout=6m
 kubectl -n argocd wait application/churn-api --for=jsonpath='{.status.sync.status}'=Synced --timeout=6m

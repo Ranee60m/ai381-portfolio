@@ -23,19 +23,19 @@ gateway=$(kubectl -n envoy-gateway-system get svc -l gateway.envoyproxy.io/ownin
 kubectl -n envoy-gateway-system port-forward "svc/$gateway" 19443:443 >"$tmp/api" 2>&1 &
 pids+=("$!")
 kubectl -n churn get secret churn-tls -o jsonpath='{.data.tls\.crt}' | base64 -d >"$tmp/cert"
-api() { local endpoint=$1; shift; curl -fsS --cacert "$tmp/cert" "https://localhost:19443/$endpoint" "$@"; }
-curl -fsS --retry 12 --retry-all-errors --retry-delay 3 --cacert "$tmp/cert" https://localhost:19443/health >"$tmp/health"
+api() { local endpoint=$1; shift; curl --connect-timeout 4 --max-time 12 -fsS --cacert "$tmp/cert" "https://localhost:19443/$endpoint" "$@"; }
+curl --connect-timeout 4 --max-time 12 -fsS --retry 12 --retry-all-errors --retry-delay 3 --cacert "$tmp/cert" https://localhost:19443/health >"$tmp/health"
 tag=$(awk '/newTag:/{print $2}' deploy/base/kustomization.yaml | tr -d "\"'")
 jq -e --arg tag "$tag" '.status=="ok" and .model_version==$tag' "$tmp/health"
 echo "Serving $tag via HTTPS"
-test "$(curl -sS --cacert "$tmp/cert" -o /dev/null -w '%{http_code}' https://localhost:19443/metrics)" = 404
+test "$(curl --connect-timeout 4 --max-time 12 -sS --cacert "$tmp/cert" -o /dev/null -w '%{http_code}' https://localhost:19443/metrics)" = 404
 password=$(kubectl -n monitoring get secret monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d)
-curl -fsS --retry 18 --retry-all-errors --retry-delay 4 -u "admin:$password" http://127.0.0.1:13000/api/dashboards/uid/churn-lab5 >"$tmp/dashboard"
+curl --connect-timeout 4 --max-time 12 -fsS --retry 18 --retry-all-errors --retry-delay 4 -u "admin:$password" http://127.0.0.1:13000/api/dashboards/uid/churn-lab5 >"$tmp/dashboard"
 unset password
 jq -e '.dashboard.panels | length==4' "$tmp/dashboard"
 jq -r '.dashboard.panels[].title' "$tmp/dashboard"
 query() {
-  curl -fsSG http://127.0.0.1:19090/api/v1/query --data-urlencode "query=$1" |
+  curl --connect-timeout 4 --max-time 12 -fsSG http://127.0.0.1:19090/api/v1/query --data-urlencode "query=$1" |
     jq -e '.status=="success" and (.data.result|length)>0 and all(.data.result[]; .value[1]!="NaN")' >/dev/null
 }
 # Keep sending traffic while the discovery, scrape and recording intervals elapse.
@@ -47,7 +47,7 @@ for attempt in {1..36}; do
       if query "$expr"; then ready=$((ready+1)); fi
     done < <(jq -r '.dashboard.panels[].targets[0].expr' "$tmp/dashboard")
     if [[ "$ready" == 4 ]]; then
-      curl -fsS http://127.0.0.1:19090/api/v1/rules | jq -e '[.data.groups[] | select(.name=="churn-api-slo") | .rules[] | select(.type=="alerting" and .health=="ok") | .name] | select(length==3)'
+      curl --connect-timeout 4 --max-time 12 -fsS http://127.0.0.1:19090/api/v1/rules | jq -e '[.data.groups[] | select(.name=="churn-api-slo") | .rules[] | select(.type=="alerting" and .health=="ok") | .name] | select(length==3)'
       echo 'Four dashboard queries returned data and both SLO recordings are available.'
       exit 0
     fi

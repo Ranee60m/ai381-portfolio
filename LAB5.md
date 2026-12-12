@@ -104,6 +104,6 @@ curl --cacert /tmp/churn-ca.crt https://localhost:9443/health
 
 ## Repeatable platform check
 
-The disposable core test exercises the bad image and recovery on a local image. The separate **Lab 5 GitOps verification** workflow runs a fresh platform on a GitHub runner. It pins the proposed commit while testing this workflow in a same-repository PR. After the tag merges, it uses the main-tracking Argo CD Application. The temporary cluster is discarded after the job.
+The disposable core test exercises the bad image and recovery on a local image. The separate **Lab 5 GitOps verification** workflow runs a fresh platform on a GitHub runner. It verifies the exact proposed revision for same-repository release PRs and repeats for the exact merge commit on main. CI requires the public GHCR image for this lab and checks anonymous access before setup. Private images can be tested locally with GHCR_CONFIG. Run setup without VERIFY_REVISION for continuous tracking of main. The temporary cluster is discarded after the job.
 
 To run the platform check locally after setup, install jq and run `bash monitoring/verify.sh` with a fresh minikube profile and no other tunnel running. It checks Argo health, the served model version over HTTPS, the private metrics route, four Grafana panels, the corresponding Prometheus data and alert rule health. This quick test is separate from the three-minute load test and the recorded demonstration.

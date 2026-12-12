@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: ['.github/workflows/lab5-platform.yml', 'monitoring/verify.sh']
+    paths: ['deploy/base/kustomization.yaml', '.github/workflows/lab5-platform.yml', 'monitoring/verify.sh']
   push:
     branches: [main]
     paths: ['deploy/base/kustomization.yaml']
@@ -30,15 +30,13 @@ jobs:
         env:
           CPUS: 3
           MEMORY: 8g
-          PR_SHA: ${{ github.event.pull_request.head.sha }}
+          VERIFY_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          # Preview only this repository's PR revision in the ephemeral cluster.
-          # On main the unmodified Application follows main.
-          if [[ -n "$PR_SHA" ]]; then
-            [[ "$PR_SHA" =~ ^[0-9a-f]{40}$ ]]
-            sed -i "s/targetRevision: main/targetRevision: $PR_SHA/" deploy/argocd/application.yaml
-            sed -i "s/^revision=.*/revision=$PR_SHA/" deploy/setup.sh
-          fi
+          # This course deployment requires anonymous pulls. Do not grant a
+          # pull request any registry credentials, even on the same repository.
+          image=$(kubectl kustomize deploy/base | awk '$1=="-" && $2=="image:" {print $3}')
+          [[ "$image" =~ ^ghcr.io/ranee60m/ai381-portfolio:[a-f0-9]{7}$ ]]
+          docker buildx imagetools inspect "$image"
           bash deploy/setup.sh
       - name: Check synced revision, API, Prometheus and Grafana
         run: bash monitoring/verify.sh

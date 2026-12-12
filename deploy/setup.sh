@@ -2,6 +2,7 @@
 set -euo pipefail
 minikube start --driver=docker --cpus="${CPUS:-4}" --memory="${MEMORY:-6g}" --addons=metrics-server
 [[ "$(kubectl config current-context)" == minikube ]] || { echo "Expected the minikube context" >&2; exit 1; }
+bash deploy/metrics.sh
 kubectl get nodes                                                                          # STATUS should be Ready
 # Gateway API with Envoy Gateway (the modern replacement for Ingress)
 helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm --version v1.9.2 -n envoy-gateway-system --create-namespace --wait --timeout 12m

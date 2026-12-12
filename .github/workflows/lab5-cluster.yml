@@ -16,6 +16,7 @@ jobs:
           curl -fsSL https://storage.googleapis.com/minikube/releases/v1.36.0/minikube-linux-amd64 -o /tmp/minikube
           sudo install /tmp/minikube /usr/local/bin/minikube
           minikube start --driver=docker --cpus=2 --memory=4096 --addons=metrics-server --kubernetes-version=v1.33.1
+          bash deploy/metrics.sh
       - name: Test the core resources without external CRDs
         run: |
           bash deploy/image/build.sh churn:pr

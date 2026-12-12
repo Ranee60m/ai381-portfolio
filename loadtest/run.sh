@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Start only when the autoscaler has received its first CPU measurement.
+for attempt in {1..36}; do
+  cpu=$(kubectl -n churn get hpa churn-api -o jsonpath='{.status.currentMetrics[*].resource.current.averageUtilization}')
+  if [[ "$cpu" =~ ^[0-9]+$ ]]; then break; fi
+  sleep 5
+done
+[[ "$cpu" =~ ^[0-9]+$ ]] || { echo "No CPU metrics after 180s" >&2; exit 1; }
 # Route each connection through the Service so newly ready replicas receive traffic.
 pod="k6-$(openssl rand -hex 10)"
 kubectl -n default run "$pod" --image=grafana/k6:1.2.3 --restart=Never \

@@ -4,7 +4,7 @@ on:
     branches: [main]
   push:
     branches: [main]
-    paths: ['lab3/src/**', 'lab3/artifacts/**', 'lab3/requirements.txt', 'lab3/Dockerfile', '.github/workflows/ci.yml']
+    paths: ['deploy/image/**', 'lab3/src/**', 'lab3/artifacts/**', 'lab3/requirements.txt', 'lab3/Dockerfile', '.github/workflows/ci.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
       - name: Render Kubernetes resources and build the tracked champion
         run: |
           kubectl kustomize deploy/base > /tmp/rendered.yaml
-          docker build --build-arg GIT_SHA="$GITHUB_SHA" -t churn:test lab3
+          bash deploy/image/build.sh churn:test
       - name: Exercise the restricted container
         run: bash loadtest/smoke.sh churn:test
       - name: Scan the image

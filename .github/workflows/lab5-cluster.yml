@@ -18,7 +18,7 @@ jobs:
           minikube start --driver=docker --cpus=2 --memory=4096 --addons=metrics-server --kubernetes-version=v1.33.1
       - name: Test the core resources without external CRDs
         run: |
-          docker build -t churn:pr lab3
+          bash deploy/image/build.sh churn:pr
           minikube image load churn:pr
           cd deploy/base
           sed -i '/gateway.yaml/d; /servicemonitor.yaml/d; s|newName:.*|newName: churn|; s|newTag:.*|newTag: pr|' kustomization.yaml

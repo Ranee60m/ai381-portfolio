@@ -32,7 +32,7 @@ LATENCY = Histogram(
     "http_request_duration_seconds",
     "Request latency",
     ["path"],
-    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.3, 0.5, 1, 2.5),
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5),
 )
 PREDICTIONS = Histogram(
     "churn_prediction_probability",
@@ -52,17 +52,12 @@ class Customer(BaseModel):
 @app.middleware("http")
 async def observe(request: Request, call_next):
     start = time.perf_counter()
-    status = 500
-    try:
-        response = await call_next(request)
-        status = response.status_code
-        return response
-    finally:
-        route = request.scope.get("route")
-        path = getattr(route, "path", "unmatched")
-        if path != "/metrics":
-            LATENCY.labels(path).observe(time.perf_counter() - start)
-            REQUESTS.labels(path, str(status)).inc()
+    response = await call_next(request)
+    path = request.url.path
+    if path != "/metrics":
+        LATENCY.labels(path).observe(time.perf_counter() - start)
+        REQUESTS.labels(path, str(response.status_code)).inc()
+    return response
 
 
 @app.get("/health")

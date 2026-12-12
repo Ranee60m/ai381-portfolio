@@ -1,6 +1,6 @@
 # Lab 5 · Churn API on Kubernetes
 
-Run from the repository root on Linux or WSL2 with Docker, minikube, kubectl, Helm 3 and Git. The image uses Lab 3's tracked model and metadata. The API observes exceptions as 500s, limits route labels and has a histogram boundary at the 300 ms SLO.
+Run from the repository root on Linux or WSL2 with Docker, minikube, kubectl, Helm 3 and Git. The Lab 5 serving layer in deploy/image uses Lab 3's tracked model and metadata. The API observes exceptions as 500s, limits route labels and has a histogram boundary at the 300 ms SLO.
 
 ## First release
 
@@ -38,7 +38,7 @@ The startup probe allows about 60 seconds for model loading. Readiness removes a
 
 Forward svc/argocd-server in argocd with 8443:443. Open https://localhost:8443 as admin. Retrieve the initial password privately with `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`. Keep credentials out of recordings.
 
-Merge a small change under lab3/src via PR. Compare the ci SHA, bot commit, Argo revision and /health model_version. Argo ignores replicas so the HPA can change them. For the controlled failure, use only a dedicated lab deployment with no other consumers of main.
+Merge a small change under deploy/image via PR. Compare the ci SHA, bot commit, Argo revision and /health model_version. Argo ignores replicas so the HPA can change them. For the controlled failure, use only a dedicated lab deployment with no other consumers of main.
 
 ```bash
 git switch main && git pull --ff-only

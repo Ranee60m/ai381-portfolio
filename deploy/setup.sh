@@ -15,8 +15,29 @@ helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --v
 kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
 kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.4/manifests/install.yaml
 kubectl -n argocd rollout status deploy/argocd-server --timeout=300s
+# Envoy's chart normally installs these CRDs. Verify discovery before continuing.
+for crd in gatewayclasses gateways httproutes; do
+  kubectl wait --for=condition=Established "crd/$crd.gateway.networking.k8s.io" --timeout=120s
+done
 kubectl apply -f deploy/platform/gatewayclass.yaml
+kubectl apply -f deploy/base/namespace.yaml
+if [[ -n "${GHCR_CONFIG:-}" ]]; then
+  kubectl -n churn create secret generic ghcr-pull --type=kubernetes.io/dockerconfigjson \
+    --from-file=".dockerconfigjson=$GHCR_CONFIG" --dry-run=client -o yaml | kubectl apply --server-side -f -
+  kubectl -n churn patch serviceaccount default --type strategic -p '{"imagePullSecrets":[{"name":"ghcr-pull"}]}'
+fi
+if ! kubectl -n churn get secret churn-tls >/dev/null 2>&1; then
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/key" "$tmp/cert"; rmdir "$tmp"' EXIT
+  openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost \
+    -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout "$tmp/key" -out "$tmp/cert"
+  kubectl -n churn create secret tls churn-tls --key="$tmp/key" --cert="$tmp/cert"
+fi
+kubectl apply -f deploy/argocd/project.yaml
+revision=$(git ls-remote --exit-code https://github.com/Ranee60m/ai381-portfolio.git refs/heads/main | cut -f1)
 kubectl apply -f deploy/argocd/application.yaml
+kubectl -n argocd annotate application churn-api argocd.argoproj.io/refresh=hard --overwrite
+kubectl -n argocd wait application/churn-api --for=jsonpath='{.status.sync.revision}'="$revision" --timeout=6m
 kubectl -n argocd wait application/churn-api --for=jsonpath='{.status.sync.status}'=Synced --timeout=6m
 kubectl -n churn rollout status deployment/churn-api --timeout=5m
 kubectl apply -f monitoring/slo-rules.yaml

@@ -5,7 +5,7 @@ Run from the repository root on Linux or WSL2 with Docker, minikube, kubectl, He
 ## First release
 
 1. Merge the lab5 PR into main after reviewing checks. The ci workflow builds the existing champion, smoke-tests a restricted container, scans it and publishes a seven-character SHA tag on main. The disposable PR cluster tests only core Kubernetes objects with a local image. It excludes Gateway and monitoring CRDs and has no Argo CD.
-2. Check Actions → ci → gitops-bump. The initial f82b05d tag identifies the source baseline and is not a published release. Wait for a **successful tag commit** before installing. If main moved during a build, dispatch ci on current main. If protection blocks the bot, use a repository secret GITOPS_TOKEN with Contents write and an identity allowed by branch rules, or submit the tag update by PR. Never put a token in Git.
+2. Check Actions → ci → gitops-bump. The initial f82b05d tag identifies the source baseline and is not a published release. Wait for a **successful tag commit** before installing. The bot retries concurrent writes and skips superseded releases. If protection blocks the bot, use a repository secret GITOPS_TOKEN with Contents write and an identity allowed by branch rules, or submit the tag update by PR. Never put a token in Git.
 3. Verify anonymous pull access to the GHCR package or configure a pull secret. A public repository does not guarantee a public image. Pull main locally.
 
 ```bash
@@ -89,3 +89,14 @@ python3.12 -m venv .venv
 Download and open [the generated HTML](reports/drift_report.html) locally. Against churn_v1, 500 synthetic requests (seed 7) shifted 3 of 5 features. Normalized Wasserstein distance was 0.981 for tenure and 0.451 for charges. Contract mix also shifted (Jensen-Shannon distance 0.108). Check billing units, schema and acquisition channels first. Compare performance on newly labeled customers before retraining. Feature drift alone cannot establish accuracy loss.
 
 Review [COST.md](COST.md). For the recording, follow the assignment's identity and timing requirements. Explain one observed failure, the evidence that diagnosed it and a trade-off in the fix. Keep personal identifiers outside this public repository.
+
+## Local gateway and access
+
+Install OpenSSL. The installer creates the restricted namespace separately from Argo CD, which can manage only the listed namespaced resource types. For private GHCR, supply a dedicated Docker config JSON containing only a read-only GHCR credential via `GHCR_CONFIG=/secure/path/config.json bash deploy/setup.sh`. Keep this file outside Git. Public images need no credentials.
+
+The gateway terminates TLS with a local 30-day certificate for localhost. Only /health and /predict are routed. Prometheus scrapes /metrics internally. The extra alert covers missing or down scrape targets. With the Envoy service forwarded locally from 443 to 9443, test with:
+
+```bash
+kubectl -n churn get secret churn-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > /tmp/churn-ca.crt
+curl --cacert /tmp/churn-ca.crt https://localhost:9443/health
+```

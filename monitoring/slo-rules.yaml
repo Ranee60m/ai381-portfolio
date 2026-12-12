@@ -27,3 +27,9 @@ spec:
           labels: {severity: ticket}
           annotations:
             summary: "p95 latency of /predict is above 300 ms"
+        - alert: ChurnApiNoHealthyTargets
+          expr: (sum(up{namespace="churn",service="churn-api"}) or vector(0)) == 0
+          for: 2m
+          labels: {severity: page}
+          annotations:
+            summary: No healthy churn API scrape targets for two minutes

@@ -4,7 +4,7 @@ metadata:
   name: churn-api
   namespace: argocd
 spec:
-  project: default
+  project: churn
   source:
     repoURL: https://github.com/Ranee60m/ai381-portfolio.git
     targetRevision: main
@@ -14,7 +14,7 @@ spec:
     namespace: churn
   syncPolicy:
     automated: {prune: true, selfHeal: true}
-    syncOptions: ["CreateNamespace=true", "RespectIgnoreDifferences=true"]
+    syncOptions: ["RespectIgnoreDifferences=true"]
   ignoreDifferences:
     - group: apps
       kind: Deployment

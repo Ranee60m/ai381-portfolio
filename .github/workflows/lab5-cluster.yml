@@ -21,6 +21,7 @@ jobs:
           bash deploy/image/build.sh churn:pr
           minikube image load churn:pr
           cd deploy/base
+          kubectl apply -f namespace.yaml
           sed -i '/gateway.yaml/d; /servicemonitor.yaml/d; s|newName:.*|newName: churn|; s|newTag:.*|newTag: pr|' kustomization.yaml
           kubectl apply -k .
           kubectl -n churn rollout status deploy/churn-api --timeout=180s
@@ -28,6 +29,7 @@ jobs:
       - name: Verify a missing image leaves healthy replicas serving
         run: |
           cd deploy/base
+          kubectl apply -f namespace.yaml
           sed -i 's/newTag: pr/newTag: this-tag-does-not-exist/' kustomization.yaml
           kubectl apply -k .
           kubectl -n churn wait pod -l app=churn-api --for=condition=Ready --timeout=5s || true

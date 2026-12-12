@@ -5,7 +5,13 @@ metadata:
 spec:
   gatewayClassName: eg
   listeners:
-    - {name: http, protocol: HTTP, port: 80}
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {kind: Secret, name: churn-tls}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -16,6 +22,7 @@ spec:
     - name: churn-gateway
   rules:
     - matches:
-        - path: {type: PathPrefix, value: /}
+        - path: {type: Exact, value: /predict}
+        - path: {type: Exact, value: /health}
       backendRefs:
         - {name: churn-api, port: 80}

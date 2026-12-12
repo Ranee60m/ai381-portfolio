@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Route each connection through the Service so newly ready replicas receive traffic.
-pod="k6-$(date +%s)"
+pod="k6-$(openssl rand -hex 10)"
 kubectl -n default run "$pod" --image=grafana/k6:1.2.3 --restart=Never \
   --env=URL=http://churn-api.churn.svc.cluster.local --command -- sleep 600
 trap 'kubectl -n default delete pod "$pod" --wait=false' EXIT

@@ -14,17 +14,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          fetch-depth: 0
           token: ${{ secrets.GITOPS_TOKEN || github.token }}
       - name: Point deploy/ at the new image
         run: |
           SHA="${{ github.event.workflow_run.head_sha }}"
-          if [[ $(git rev-parse HEAD) != "$SHA" ]]; then
-            echo "main moved since this build; skipping stale release"
-            exit 0
-          fi
-          sed -i -E "s|^    newTag:.*|    newTag: '${SHA::7}'|" deploy/base/kustomization.yaml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git diff --quiet && exit 0
-          git commit -am "deploy: churn-api ${SHA::7}"
-          git push
+          manifest=deploy/base/kustomization.yaml
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git checkout --detach origin/main
+            git merge-base --is-ancestor "$SHA" HEAD || exit 1
+            if ! git diff --quiet "$SHA" HEAD -- deploy/image lab3/src lab3/artifacts lab3/requirements.txt lab3/Dockerfile .github/workflows/ci.yml "$manifest"; then
+              echo "A newer build input or deliberate release change supersedes this build"
+              exit 0
+            fi
+            sed -i -E "s|^    newTag:.*|    newTag: '${SHA::7}'|" "$manifest"
+            git diff --quiet && exit 0
+            git commit -m "deploy: churn-api ${SHA::7}" -- "$manifest"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$attempt"
+          done
+          exit 1

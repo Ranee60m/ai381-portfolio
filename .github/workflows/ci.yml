@@ -1,0 +1,35 @@
+name: ci
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ['lab3/src/**', 'lab3/artifacts/**', 'lab3/requirements.txt', 'lab3/Dockerfile', '.github/workflows/ci.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Render Kubernetes resources and build the tracked champion
+        run: |
+          kubectl kustomize deploy/base > /tmp/rendered.yaml
+          docker build --build-arg GIT_SHA="$GITHUB_SHA" -t churn:test lab3
+      - name: Exercise the restricted container
+        run: bash loadtest/smoke.sh churn:test
+      - name: Scan the image
+        run: |
+          docker save churn:test -o /tmp/churn.tar
+          docker run --rm -v /tmp/churn.tar:/image.tar:ro aquasec/trivy:0.76.1 image --input /image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+      - name: Publish only on main
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::7}"
+          docker tag churn:test "$tag"
+          docker push "$tag"

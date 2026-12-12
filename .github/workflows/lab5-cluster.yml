@@ -1,0 +1,48 @@
+name: Lab 5 disposable cluster
+on:
+  pull_request:
+    paths: ['deploy/**', 'loadtest/**', 'lab3/src/**', '.github/workflows/lab5-cluster.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  minikube:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Start a fresh test cluster
+        run: |
+          curl -fsSL https://storage.googleapis.com/minikube/releases/v1.36.0/minikube-linux-amd64 -o /tmp/minikube
+          sudo install /tmp/minikube /usr/local/bin/minikube
+          minikube start --driver=docker --cpus=2 --memory=4096 --addons=metrics-server --kubernetes-version=v1.33.1
+      - name: Test the core resources without external CRDs
+        run: |
+          docker build -t churn:pr lab3
+          minikube image load churn:pr
+          cd deploy/base
+          sed -i '/gateway.yaml/d; /servicemonitor.yaml/d; s|newName:.*|newName: churn|; s|newTag:.*|newTag: pr|' kustomization.yaml
+          kubectl apply -k .
+          kubectl -n churn rollout status deploy/churn-api --timeout=180s
+          kubectl -n churn get pods,hpa
+      - name: Verify a missing image leaves healthy replicas serving
+        run: |
+          cd deploy/base
+          sed -i 's/newTag: pr/newTag: this-tag-does-not-exist/' kustomization.yaml
+          kubectl apply -k .
+          kubectl -n churn wait pod -l app=churn-api --for=condition=Ready --timeout=5s || true
+          for i in {1..30}; do
+            kubectl -n churn get pods | grep -E 'ImagePullBackOff|ErrImagePull' && break
+            sleep 3
+          done
+          kubectl -n churn get pods | grep -E 'ImagePullBackOff|ErrImagePull'
+          test "$(kubectl -n churn get deploy churn-api -o jsonpath='{.status.availableReplicas}')" -ge 2
+          kubectl -n churn port-forward svc/churn-api 8080:80 &
+          curl --retry 10 --retry-all-errors -fsS localhost:8080/health
+          sed -i 's/newTag: this-tag-does-not-exist/newTag: pr/' kustomization.yaml
+          kubectl apply -k .
+          kubectl -n churn rollout status deploy/churn-api --timeout=120s
+      - name: Measure k6 thresholds and observe HPA
+        run: bash loadtest/run.sh
+      - if: always()
+        run: kubectl -n churn describe hpa

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+minikube start --driver=docker --cpus="${CPUS:-4}" --memory="${MEMORY:-6g}" --addons=metrics-server
+[[ "$(kubectl config current-context)" == minikube ]] || { echo "Expected the minikube context" >&2; exit 1; }
+kubectl get nodes                                                                          # STATUS should be Ready
+# Gateway API with Envoy Gateway (the modern replacement for Ingress)
+helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm --version v1.9.2 -n envoy-gateway-system --create-namespace --wait --timeout 12m
+
+# Prometheus and Grafana (kube-prometheus-stack), settings in monitoring/values.yaml (copy it from the starter if you do not have it)
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm repo update
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version 96.2.1 -n monitoring --create-namespace -f monitoring/values.yaml --wait --timeout 12m
+
+# Argo CD
+kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.4/manifests/install.yaml
+kubectl -n argocd rollout status deploy/argocd-server --timeout=300s
+kubectl apply -f deploy/platform/gatewayclass.yaml
+kubectl apply -f deploy/argocd/application.yaml
+kubectl -n argocd wait application/churn-api --for=jsonpath='{.status.sync.status}'=Synced --timeout=6m
+kubectl -n churn rollout status deployment/churn-api --timeout=5m
+kubectl apply -f monitoring/slo-rules.yaml
+kubectl -n monitoring create configmap churn-dashboard --from-file=monitoring/dashboard.json --dry-run=client -o yaml |
+  kubectl label --local -f - grafana_dashboard=1 -o yaml | kubectl apply -f -
+kubectl -n churn get pods,hpa,gateway,httproute
+kubectl -n argocd get applications

@@ -4,36 +4,67 @@ on:
     workflows: [ci]
     types: [completed]
     branches: [main]
+concurrency:
+  group: churn-release-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
 permissions:
   contents: write
+  pull-requests: write
 jobs:
   bump:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: main
           fetch-depth: 0
           token: ${{ secrets.GITOPS_TOKEN || github.token }}
-      - name: Point deploy/ at the new image
+      - name: Propose the published image through a protected-branch PR
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ secrets.GITOPS_TOKEN || github.token }}
         run: |
-          SHA="${{ github.event.workflow_run.head_sha }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
           manifest=deploy/base/kustomization.yaml
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git checkout --detach origin/main
-            git merge-base --is-ancestor "$SHA" HEAD || exit 1
-            if ! git diff --quiet "$SHA" HEAD -- deploy/image lab3/src lab3/artifacts lab3/requirements.txt lab3/Dockerfile .github/workflows/ci.yml "$manifest"; then
-              echo "A newer build input or deliberate release change supersedes this build"
-              exit 0
-            fi
-            sed -i -E "s|^    newTag:.*|    newTag: '${SHA::7}'|" "$manifest"
-            git diff --quiet && exit 0
-            git commit -m "deploy: churn-api ${SHA::7}" -- "$manifest"
-            if git push origin HEAD:main; then exit 0; fi
-            sleep "$attempt"
-          done
-          exit 1
+          git merge-base --is-ancestor "$SHA" HEAD
+          if ! git diff --quiet "$SHA" HEAD -- deploy/image lab3/src lab3/artifacts lab3/requirements.txt lab3/Dockerfile .github/workflows/ci.yml; then
+            echo "A newer image source change supersedes $SHA"
+            exit 0
+          fi
+          # Only source changes supersede a build. An older tag PR can land
+          # while this build is running. Apply the new tag to the current file.
+          tag=${SHA::7}
+          branch="gitops/churn-$SHA"
+          sed -i -E "s|^    newTag:.*|    newTag: \"$tag\"|" "$manifest"
+          git diff --quiet && exit 0
+          if ! git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git switch -c "$branch"
+            git commit -m "deploy: churn-api $tag" -- "$manifest"
+            git push origin "HEAD:refs/heads/$branch" || git ls-remote --exit-code --heads origin "$branch" >/dev/null
+          fi
+          # Allow reruns after a bot permission failure without overwriting a branch.
+          git fetch origin "refs/heads/$branch"
+          test "$(git rev-parse FETCH_HEAD:$manifest)" = "$(git hash-object "$manifest")"
+          test "$(git diff --name-only origin/main...FETCH_HEAD -- . ":(exclude)$manifest")" = ""
+          existing_pr() {
+            gh pr list --base main --head "$branch" --state open --json url --jq '.[0].url'
+          }
+          url=$(existing_pr)
+          if [[ -z "$url" ]]; then
+            url=$(gh pr create --base main --head "$branch" --title "deploy: churn-api $tag" \
+              --body "Release ghcr.io/${GITHUB_REPOSITORY,,}:$tag from $SHA after required checks.") || {
+              url=$(existing_pr)
+              if [[ -z "$url" ]]; then
+                echo "::error::Open the PR from $branch to main or configure GITOPS_TOKEN with Contents and Pull requests write access."
+                exit 1
+              fi
+            }
+          fi
+          echo "Review and merge $url after required checks." >> "$GITHUB_STEP_SUMMARY"

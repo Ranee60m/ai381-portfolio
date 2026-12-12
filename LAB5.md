@@ -4,9 +4,10 @@ Run from the repository root on Linux or WSL2 with Docker, minikube, kubectl, He
 
 ## First release
 
-1. Merge the lab5 PR into main after reviewing checks. The ci workflow builds the existing champion, smoke-tests a restricted container, scans it and publishes a seven-character SHA tag on main. The disposable PR cluster tests only core Kubernetes objects with a local image. It excludes Gateway and monitoring CRDs and has no Argo CD.
-2. Check Actions → ci → gitops-bump. The initial f82b05d tag identifies the source baseline and is not a published release. Wait for a **successful tag commit** before installing. The bot retries concurrent writes and skips superseded releases. If protection blocks the bot, use a repository secret GITOPS_TOKEN with Contents write and an identity allowed by branch rules, or submit the tag update by PR. Never put a token in Git.
-3. Verify anonymous pull access to the GHCR package or configure a pull secret. A public repository does not guarantee a public image. Pull main locally.
+1. The ci workflow builds the Lab 3 champion, smoke-tests it in a restricted container, scans it and publishes a seven-character image tag on main. The tag for [the first successful release](https://github.com/Ranee60m/ai381-portfolio/actions/runs/49003403482) is `f0d3830`.
+2. Keep main protected. After a successful build, gitops-bump proposes a one-file release PR. Check the image SHA against the newest successful release, review the required checks and merge that PR. Argo CD watches main. The tag-only merge does not rebuild the Lab 5 image.
+3. For future releases, the bot needs permission to push a branch and open a pull request. If GitHub disallows bot PRs or does not trigger required checks, open a PR from the generated `gitops/churn-<SHA>` branch manually or use a repository-scoped Actions secret `GITOPS_TOKEN` with Contents and Pull requests write access. Never put credentials in Git. No bypass of branch protection is needed.
+4. Verify anonymous pull access to the GHCR package or configure a pull secret. Pull main locally after merging the release PR.
 
 ```bash
 git switch main
@@ -38,7 +39,7 @@ The startup probe allows about 60 seconds for model loading. Readiness removes a
 
 Forward svc/argocd-server in argocd with 8443:443. Open https://localhost:8443 as admin. Retrieve the initial password privately with `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`. Keep credentials out of recordings.
 
-Merge a small change under deploy/image via PR. Compare the ci SHA, bot commit, Argo revision and /health model_version. Argo ignores replicas so the HPA can change them. For the controlled failure, use only a dedicated lab deployment with no other consumers of main.
+Merge a small change under deploy/image via PR. Review and merge the tag PR. Compare the ci SHA, bot commit, Argo revision and /health model_version. Argo ignores replicas so the HPA can change them. For the controlled failure, use only a dedicated lab deployment with no other consumers of main.
 
 ```bash
 git switch main && git pull --ff-only
@@ -100,3 +101,9 @@ The gateway terminates TLS with a local 30-day certificate for localhost. Only /
 kubectl -n churn get secret churn-tls -o jsonpath='{.data.tls\.crt}' | base64 -d > /tmp/churn-ca.crt
 curl --cacert /tmp/churn-ca.crt https://localhost:9443/health
 ```
+
+## Repeatable platform check
+
+The disposable core test exercises the bad image and recovery on a local image. The separate **Lab 5 GitOps verification** workflow runs a fresh platform on a GitHub runner. It verifies the exact proposed revision for same-repository release PRs and repeats for the exact merge commit on main. CI requires the public GHCR image for this lab and checks anonymous access before setup. Private images can be tested locally with GHCR_CONFIG. Run setup without VERIFY_REVISION for continuous tracking of main. The temporary cluster is discarded after the job.
+
+To run the platform check locally after setup, install jq and run `bash monitoring/verify.sh` with a fresh minikube profile and no other tunnel running. It checks Argo health, the served model version over HTTPS, the private metrics route, four Grafana panels, the corresponding Prometheus data and alert rule health. This quick test is separate from the three-minute load test and the recorded demonstration.

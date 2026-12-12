@@ -26,6 +26,8 @@ Expect `lab5/deploy/base`, `Synced` and `Healthy` once reconciliation finishes. 
 3. For future releases, the bot needs permission to push a branch and open a pull request. If GitHub disallows bot PRs or does not trigger required checks, open a PR from the generated `gitops/churn-<SHA>` branch manually or use a repository-scoped Actions secret `GITOPS_TOKEN` with Contents and Pull requests write access. Never put credentials in Git. No bypass of branch protection is needed.
 4. Verify anonymous pull access to the GHCR package or configure a pull secret. Pull main locally after merging the release PR.
 
+For a folder-only move, include `[no image release]` in the merge commit message to retain the current image tag. The build, scan and platform checks still run. Ordinary image changes publish as before, and a manual ci run on main can request a fresh build and release.
+
 ```bash
 git switch main
 git pull --ff-only

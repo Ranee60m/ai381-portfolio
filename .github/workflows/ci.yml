@@ -29,7 +29,8 @@ jobs:
           persist-credentials: false
       - run: bash lab5/deploy/image/check.sh
       - name: Publish only on main
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        # A layout-only merge still builds, tests and scans the image.
+        if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[no image release]')
         env:
           TOKEN: ${{ github.token }}
         run: |

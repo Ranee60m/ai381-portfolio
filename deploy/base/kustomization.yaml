@@ -10,4 +10,4 @@ resources:
 images:
   - name: churn-api
     newName: ghcr.io/ranee60m/ai381-portfolio
-    newTag: "f82b05d"
+    newTag: "f0d3830"

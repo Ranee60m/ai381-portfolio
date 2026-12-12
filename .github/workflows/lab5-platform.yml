@@ -1,0 +1,52 @@
+name: Lab 5 GitOps verification
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/lab5-platform.yml', 'monitoring/verify.sh']
+  push:
+    branches: [main]
+    paths: ['deploy/base/kustomization.yaml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install minikube and Helm
+        run: |
+          curl -fsSL https://storage.googleapis.com/minikube/releases/v1.38.0/minikube-linux-amd64 -o /tmp/minikube
+          sudo install /tmp/minikube /usr/local/bin/minikube
+          curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar xz -C /tmp linux-amd64/helm
+          sudo install /tmp/linux-amd64/helm /usr/local/bin/helm
+          helm version --short
+      - name: Install the platform and let Argo CD deploy the GHCR image
+        env:
+          CPUS: 3
+          MEMORY: 8g
+          PR_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Preview only this repository's PR revision in the ephemeral cluster.
+          # On main the unmodified Application follows main.
+          if [[ -n "$PR_SHA" ]]; then
+            [[ "$PR_SHA" =~ ^[0-9a-f]{40}$ ]]
+            sed -i "s/targetRevision: main/targetRevision: $PR_SHA/" deploy/argocd/application.yaml
+            sed -i "s/^revision=.*/revision=$PR_SHA/" deploy/setup.sh
+          fi
+          bash deploy/setup.sh
+      - name: Check synced revision, API, Prometheus and Grafana
+        run: bash monitoring/verify.sh
+      - name: Inspect cluster status
+        if: always()
+        run: |
+          kubectl get pods -A
+          kubectl -n argocd get applications
+          kubectl -n argocd get application churn-api -o jsonpath='{.status.conditions}'
+          kubectl -n churn get gateway,httproute,svc,pods,hpa
+          kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -25

@@ -1,0 +1,21 @@
+{"status":"ok","model_version":"local","mlflow_run_id":"1550f4c0b68b41c69579cee6eea05015","mlflow_model_version":1,"model":"logreg","data_sha256":"76a6447e764b80e9b6b80aba1f294d96fab68f79e608c78e2a7af09ae6ea91fa","auc":0.798,"f1":0.5,"p95_latency_ms":12.34,"trained_at":"2026-11-10T12:55:17+00:00"}
+http_requests_total{path="/predict",status="200"} 1.0
+churn_prediction_probability_count 1.0
+http_request_duration_seconds_bucket{le="0.005",path="/predict"} 0.0
+http_request_duration_seconds_bucket{le="0.01",path="/predict"} 0.0
+http_request_duration_seconds_bucket{le="0.025",path="/predict"} 0.0
+http_request_duration_seconds_bucket{le="0.05",path="/predict"} 0.0
+http_request_duration_seconds_bucket{le="0.1",path="/predict"} 0.0
+http_request_duration_seconds_bucket{le="0.25",path="/predict"} 1.0
+http_request_duration_seconds_bucket{le="0.3",path="/predict"} 1.0
+http_request_duration_seconds_bucket{le="0.5",path="/predict"} 1.0
+http_request_duration_seconds_bucket{le="1.0",path="/predict"} 1.0
+http_request_duration_seconds_bucket{le="2.5",path="/predict"} 1.0
+http_request_duration_seconds_bucket{le="+Inf",path="/predict"} 1.0
+INFO:     Started server process [1]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     172.17.0.1:37536 - "GET /health HTTP/1.1" 200 OK
+INFO:     172.17.0.1:37546 - "POST /predict HTTP/1.1" 200 OK
+INFO:     172.17.0.1:37562 - "GET /metrics HTTP/1.1" 200 OK

@@ -17,9 +17,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 FROM python:3.13-slim AS runtime
 
 # Builder package updates do not carry into this separate runtime image.
-# Upgrade the runtime library too; keep Trivy's vulnerability checks enabled.
+# Upgrade the runtime packages too; keep Trivy's vulnerability checks enabled.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends --only-upgrade zlib1g \
+    && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 ENV VIRTUAL_ENV=/opt/venv \

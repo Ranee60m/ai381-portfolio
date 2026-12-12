@@ -1,5 +1,9 @@
 # AI381 Portfolio
 
+## Lab 5 — Kubernetes, GitOps and observability
+
+See the [Lab 5 runbook](LAB5.md), [dashboard](monitoring/dashboard.json), [Evidently report](reports/drift_report.html) and [monthly estimate](COST.md).
+
 ## Lab 3 — Tracked, Gated and Shipped (local Docker)
 
 The completed Lab 3 lives in [lab3/](lab3/README.md). Lab 2 remains in its existing folder.

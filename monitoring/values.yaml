@@ -1,0 +1,17 @@
+grafana:
+  defaultDashboardsEnabled: false
+  sidecar:
+    datasources:
+      uid: prometheus
+    dashboards:
+      enabled: true
+      searchNamespace: monitoring
+prometheus:
+  prometheusSpec:
+    retention: 6h
+    scrapeInterval: 30s
+    evaluationInterval: 15s
+    serviceMonitorNamespaceSelector: {}
+    ruleNamespaceSelector: {}
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 kubectl kustomize deploy/base > /tmp/rendered.yaml
 bash deploy/image/build.sh churn:test
 bash loadtest/smoke.sh churn:test

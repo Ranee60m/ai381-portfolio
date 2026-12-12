@@ -1,6 +1,23 @@
 # Lab 5 · Churn API on Kubernetes
 
-Run from the repository root on Linux or WSL2 with Docker, minikube, kubectl, Helm 3 and Git. The Lab 5 serving layer in deploy/image uses Lab 3's tracked model and metadata. The API observes exceptions as 500s, limits route labels and has a histogram boundary at the 300 ms SLO.
+Run the examples from the **lab5** directory on Linux or WSL2. Use Docker, minikube, kubectl, Helm 3, Git, OpenSSL and Python 3. In each new shell, start at the repository root and run `cd lab5`.
+
+[Deployment](deploy/) · [Monitoring](monitoring/) · [Load test](loadtest/) · [Drift](drift/) · [Reports](reports/) · [Cost](COST.md)
+
+The Lab 5 serving layer in deploy/image uses Lab 3's tracked model and metadata. The API observes exceptions as 500s, limits route labels and has a histogram boundary at the 300 ms SLO.
+
+## Existing Argo CD installations
+
+If you installed the lab before the folder move, update your local checkout after the move merges. On the existing lab cluster, reapply the Application once so it watches `lab5/deploy/base`. The Application itself is installed separately from the resources it tracks.
+
+```bash
+git switch main
+git pull --ff-only
+kubectl --context minikube apply -f deploy/argocd/application.yaml
+kubectl --context minikube -n argocd get application churn-api -o custom-columns=PATH:.spec.source.path,SYNC:.status.sync.status,HEALTH:.status.health.status
+```
+
+Expect `lab5/deploy/base`, `Synced` and `Healthy` once reconciliation finishes. New installations use the setup below.
 
 ## First release
 
@@ -29,7 +46,7 @@ kubectl -n argocd get applications
 kubectl -n churn port-forward svc/churn-api 8080:80
 # another shell
 curl -fsS localhost:8080/health
-curl -fsS localhost:8080/predict -H 'Content-Type: application/json' -d @lab3/sample_request.json
+curl -fsS localhost:8080/predict -H 'Content-Type: application/json' -d @../lab3/sample_request.json
 curl -fsS localhost:8080/metrics | grep churn_prediction_probability_count
 ```
 

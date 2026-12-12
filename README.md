@@ -2,7 +2,14 @@
 
 ## Lab 5 — Kubernetes, GitOps and observability
 
-See the [Lab 5 runbook](LAB5.md), [dashboard](monitoring/dashboard.json), [Evidently report](reports/drift_report.html) and [monthly estimate](COST.md).
+Start in [lab5/](lab5/README.md) for setup, deployment, rollback and monitoring. The service uses the model from [Lab 3](lab3/README.md).
+
+[Dashboard](lab5/monitoring/dashboard.json) · [Drift report](lab5/reports/drift_report.html) · [Cost estimate](lab5/COST.md) · [Verification](lab5/reports/README.md)
+
+```bash
+cd lab5
+bash deploy/setup.sh
+```
 
 ## Lab 3 — Tracked, Gated and Shipped (local Docker)
 

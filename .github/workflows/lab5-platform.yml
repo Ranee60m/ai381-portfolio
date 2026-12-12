@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: ['deploy/base/kustomization.yaml', '.github/workflows/lab5-platform.yml', 'monitoring/verify.sh']
+    paths: ['lab5/deploy/base/kustomization.yaml', '.github/workflows/lab5-platform.yml', 'lab5/monitoring/verify.sh']
   push:
     branches: [main]
-    paths: ['deploy/base/kustomization.yaml']
+    paths: ['lab5/deploy/base/kustomization.yaml']
 permissions:
   contents: read
 jobs:
@@ -34,12 +34,12 @@ jobs:
         run: |
           # This course deployment requires anonymous pulls. Do not grant a
           # pull request any registry credentials, even on the same repository.
-          image=$(kubectl kustomize deploy/base | awk '$1=="-" && $2=="image:" {print $3}')
+          image=$(kubectl kustomize lab5/deploy/base | awk '$1=="-" && $2=="image:" {print $3}')
           [[ "$image" =~ ^ghcr.io/ranee60m/ai381-portfolio:[a-f0-9]{7}$ ]]
           docker buildx imagetools inspect "$image"
-          bash deploy/setup.sh
+          bash lab5/deploy/setup.sh
       - name: Check synced revision, API, Prometheus and Grafana
-        run: bash monitoring/verify.sh
+        run: bash lab5/monitoring/verify.sh
       - name: Inspect cluster status
         if: always()
         run: |

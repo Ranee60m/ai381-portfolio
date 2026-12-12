@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ -n "${GHCR_CONFIG:-}" && "$GHCR_CONFIG" != /* ]]; then
+  GHCR_CONFIG="$PWD/$GHCR_CONFIG"
+fi
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 minikube start --driver=docker --cpus="${CPUS:-4}" --memory="${MEMORY:-6g}" --addons=metrics-server
 [[ "$(kubectl config current-context)" == minikube ]] || { echo "Expected the minikube context" >&2; exit 1; }
 bash deploy/metrics.sh
@@ -7,7 +11,7 @@ kubectl get nodes                                                               
 # Gateway API with Envoy Gateway (the modern replacement for Ingress)
 helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm --version v1.9.2 -n envoy-gateway-system --create-namespace --wait --timeout 12m
 
-# Prometheus and Grafana (kube-prometheus-stack), settings in monitoring/values.yaml (copy it from the starter if you do not have it)
+# Prometheus and Grafana settings live in monitoring/values.yaml.
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
 helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version 96.2.1 -n monitoring --create-namespace -f monitoring/values.yaml --wait --timeout 12m

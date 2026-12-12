@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # Start only when the autoscaler has received its first CPU measurement.
 for attempt in {1..36}; do
   cpu=$(kubectl -n churn get hpa churn-api -o jsonpath='{.status.currentMetrics[*].resource.current.averageUtilization}')

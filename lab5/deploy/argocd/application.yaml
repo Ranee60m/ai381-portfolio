@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: https://github.com/Ranee60m/ai381-portfolio.git
     targetRevision: main
-    path: deploy/base
+    path: lab5/deploy/base
   destination:
     server: https://kubernetes.default.svc
     namespace: churn

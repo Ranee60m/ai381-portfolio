@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run after deploy/setup.sh in a fresh lab cluster.
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 [[ "$(kubectl config current-context)" == minikube ]] || exit 1
 tmp=$(mktemp -d)
 pids=()
@@ -40,7 +41,7 @@ query() {
 }
 # Keep sending traffic while the discovery, scrape and recording intervals elapse.
 for attempt in {1..36}; do
-  api predict -H 'Content-Type: application/json' -d @lab3/sample_request.json | jq -e '.churn_probability >= 0 and .churn_probability <= 1' >/dev/null
+  api predict -H 'Content-Type: application/json' -d @../lab3/sample_request.json | jq -e '.churn_probability >= 0 and .churn_probability <= 1' >/dev/null
   if query 'churn:availability:ratio_5m' && query 'churn:latency_p95:5m'; then
     ready=0
     while read -r expr; do

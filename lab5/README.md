@@ -1,6 +1,23 @@
 # Lab 5 · Churn API on Kubernetes
 
-Run from the repository root on Linux or WSL2 with Docker, minikube, kubectl, Helm 3 and Git. The Lab 5 serving layer in deploy/image uses Lab 3's tracked model and metadata. The API observes exceptions as 500s, limits route labels and has a histogram boundary at the 300 ms SLO.
+Run the examples from the **lab5** directory on Linux or WSL2. Use Docker, minikube, kubectl, Helm 3, Git, OpenSSL and Python 3. In each new shell, start at the repository root and run `cd lab5`.
+
+[Deployment](deploy/) · [Monitoring](monitoring/) · [Load test](loadtest/) · [Drift](drift/) · [Reports](reports/) · [Cost](COST.md)
+
+The Lab 5 serving layer in deploy/image uses Lab 3's tracked model and metadata. The API observes exceptions as 500s, limits route labels and has a histogram boundary at the 300 ms SLO.
+
+## Existing Argo CD installations
+
+If you installed the lab before the folder move, update your local checkout after the move merges. On the existing lab cluster, reapply the Application once so it watches `lab5/deploy/base`. The Application itself is installed separately from the resources it tracks.
+
+```bash
+git switch main
+git pull --ff-only
+kubectl --context minikube apply -f deploy/argocd/application.yaml
+kubectl --context minikube -n argocd get application churn-api -o custom-columns=PATH:.spec.source.path,SYNC:.status.sync.status,HEALTH:.status.health.status
+```
+
+Expect `lab5/deploy/base`, `Synced` and `Healthy` once reconciliation finishes. New installations use the setup below.
 
 ## First release
 
@@ -8,6 +25,8 @@ Run from the repository root on Linux or WSL2 with Docker, minikube, kubectl, He
 2. Keep main protected. After a successful build, gitops-bump proposes a one-file release PR. Check the image SHA against the newest successful release, review the required checks and merge that PR. Argo CD watches main. The tag-only merge does not rebuild the Lab 5 image.
 3. For future releases, the bot needs permission to push a branch and open a pull request. If GitHub disallows bot PRs or does not trigger required checks, open a PR from the generated `gitops/churn-<SHA>` branch manually or use a repository-scoped Actions secret `GITOPS_TOKEN` with Contents and Pull requests write access. Never put credentials in Git. No bypass of branch protection is needed.
 4. Verify anonymous pull access to the GHCR package or configure a pull secret. Pull main locally after merging the release PR.
+
+For a folder-only move, include `[no image release]` in the merge commit message to retain the current image tag. The build, scan and platform checks still run. Ordinary image changes publish as before, and a manual ci run on main can request a fresh build and release.
 
 ```bash
 git switch main
@@ -29,7 +48,7 @@ kubectl -n argocd get applications
 kubectl -n churn port-forward svc/churn-api 8080:80
 # another shell
 curl -fsS localhost:8080/health
-curl -fsS localhost:8080/predict -H 'Content-Type: application/json' -d @lab3/sample_request.json
+curl -fsS localhost:8080/predict -H 'Content-Type: application/json' -d @../lab3/sample_request.json
 curl -fsS localhost:8080/metrics | grep churn_prediction_probability_count
 ```
 

@@ -1,4 +1,4 @@
-# drift/drift_report.py
+"""Compare shifted requests with the Lab 3 reference data."""
 from pathlib import Path
 
 import numpy as np
@@ -18,8 +18,10 @@ def shifted_requests(ref: pd.DataFrame, n: int = 500, seed: int = 7) -> pd.DataF
     return cur
 
 
-ref = pd.read_csv("lab3/data/churn_v1.csv")[FEATURES]
+lab_dir = Path(__file__).resolve().parents[1]
+ref = pd.read_csv(lab_dir.parent / "lab3/data/churn_v1.csv")[FEATURES]
 snapshot = Report([DataDriftPreset()]).run(reference_data=ref, current_data=shifted_requests(ref))
-Path("reports").mkdir(exist_ok=True)
-snapshot.save_html("reports/drift_report.html")
-print("saved reports/drift_report.html")
+output = lab_dir / "reports/drift_report.html"
+output.parent.mkdir(exist_ok=True)
+snapshot.save_html(str(output))
+print(f"Saved {output}")

@@ -1,0 +1,45 @@
+name: Lab 5 Argo CD rollback
+on:
+  push:
+    branches: [main]
+    paths: ['lab5/deploy/rollback.sh', '.github/workflows/lab5-rollback.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  drill:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install minikube and Helm
+        run: |
+          curl -fsSL https://storage.googleapis.com/minikube/releases/v1.38.0/minikube-linux-amd64 -o /tmp/minikube
+          sudo install /tmp/minikube /usr/local/bin/minikube
+          curl -fsSL https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz | tar xz -C /tmp linux-amd64/helm
+          sudo install /tmp/linux-amd64/helm /usr/local/bin/helm
+      - name: Bootstrap a fresh cluster from the tested revision
+        env:
+          CPUS: 3
+          MEMORY: 8g
+          VERIFY_REVISION: ${{ github.sha }}
+        run: bash lab5/deploy/setup.sh
+      - name: Observe a failed Git release and revert it on a separate branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --local credential.helper '!gh auth git-credential'
+          bash lab5/deploy/rollback.sh
+      - name: Show final deployment and Argo status
+        if: always()
+        run: |
+          kubectl -n argocd get applications
+          kubectl -n churn get pods,rs
+          kubectl -n churn get events --sort-by=.lastTimestamp | tail -25

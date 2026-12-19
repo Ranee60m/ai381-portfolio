@@ -10,4 +10,4 @@ resources:
 images:
   - name: churn-api
     newName: ghcr.io/ranee60m/ai381-portfolio
-    newTag: this-tag-does-not-exist
+    newTag: "f0d3830"

@@ -6,6 +6,9 @@
 
 ## Kubernetes checks
 
+- [Git revert drill](https://github.com/Ranee60m/ai381-portfolio/actions/workflows/lab5-rollback.yml) runs in its own minikube cluster. The run summary links the missing-image commit and its revert on a dedicated branch. Check the log for Argo revisions, the old version still serving, Degraded and the return to Healthy. The core test below independently checks Kubernetes recovery using kubectl.
+- [Image publication](https://github.com/Ranee60m/ai381-portfolio/actions/workflows/ci.yml) and [release commits](https://github.com/Ranee60m/ai381-portfolio/actions/workflows/gitops-bump.yml) are separate steps. Use the main deployment run after the release PR merge to match the served version with the source SHA.
+
 - [GitOps verification](https://github.com/Ranee60m/ai381-portfolio/actions/workflows/lab5-platform.yml) checks the published image, Argo CD, HTTPS, Grafana and Prometheus in a temporary cluster.
 - [Core cluster test](https://github.com/Ranee60m/ai381-portfolio/actions/workflows/lab5-cluster.yml) verifies recovery from a missing image, runs [k6](../loadtest/k6.js) and records HPA scaling.
 - Before the move, the [main verification run](https://github.com/Ranee60m/ai381-portfolio/actions/runs/49005543733) reached Synced and Healthy with two running pods. The [load test](https://github.com/Ranee60m/ai381-portfolio/actions/runs/49004619268) recorded 49,844 successful requests and a p95 of 65.76 ms.

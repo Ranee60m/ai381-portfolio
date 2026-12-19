@@ -10,7 +10,7 @@ spec:
       rules:
         - record: churn:availability:ratio_5m
           expr: |
-            sum(rate(http_requests_total{namespace="churn",path="/predict",status!~"5.."}[5m]))
+            (sum(rate(http_requests_total{namespace="churn",path="/predict",status!~"5.."}[5m])) or vector(0))
             / sum(rate(http_requests_total{namespace="churn",path="/predict"}[5m]))
         - record: churn:latency_p95:5m
           expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="churn",path="/predict"}[5m])))

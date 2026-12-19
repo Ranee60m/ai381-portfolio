@@ -21,9 +21,11 @@ Expect `lab5/deploy/base`, `Synced` and `Healthy` once reconciliation finishes. 
 
 ## First release
 
+Use `bash deploy/setup.sh` to install monitoring. The example in the unchanged course values file contains a public placeholder password and broad discovery settings. The installer supplies a private password, limits monitor and rule discovery to labeled resources in churn and monitoring, and loads dashboard ConfigMaps only from monitoring.
+
 1. The ci workflow builds the Lab 3 champion, smoke-tests it in a restricted container, scans it and publishes a seven-character image tag on main. The tag for [the first successful release](https://github.com/Ranee60m/ai381-portfolio/actions/runs/49003403482) is `f0d3830`.
-2. Keep main protected. After a successful build, gitops-bump proposes a one-file release PR. Check the image SHA against the newest successful release, review the required checks and merge that PR. Argo CD watches main. The tag-only merge does not rebuild the Lab 5 image.
-3. For future releases, the bot needs permission to push a branch and open a pull request. If GitHub disallows bot PRs or does not trigger required checks, open a PR from the generated `gitops/churn-<SHA>` branch manually or use a repository-scoped Actions secret `GITOPS_TOKEN` with Contents and Pull requests write access. Never put credentials in Git. No bypass of branch protection is needed.
+2. After CI publishes, gitops-bump checks the GHCR image and rendered manifest, then pushes a one-file release commit on `gitops/churn-<SHA>`. Open the comparison link in the workflow summary and create a PR to main. A maintainer opening this PR triggers the protected checks even when GitHub restricts bot-created PRs.
+3. To automate PR creation, configure a repository-scoped Actions secret `GITOPS_TOKEN` with Contents and Pull requests write access. If configured, review the PR linked in the summary. Verify the image SHA, wait for required checks and merge the release PR. Argo CD follows main. A tag-only merge does not rebuild the image. The workflow checks current main before proposing a tag and repeats this check on release PRs. Close any superseded release PR. Never put credentials in Git.
 4. Verify anonymous pull access to the GHCR package or configure a pull secret. Pull main locally after merging the release PR.
 
 For a folder-only move, include `[no image release]` in the merge commit message to retain the current image tag. The build, scan and platform checks still run. Ordinary image changes publish as before, and a manual ci run on main can request a fresh build and release.
@@ -58,30 +60,24 @@ The startup probe allows about 60 seconds for model loading. Readiness removes a
 
 Forward svc/argocd-server in argocd with 8443:443. Open https://localhost:8443 as admin. Retrieve the initial password privately with `kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`. Keep credentials out of recordings.
 
-Merge a small change under deploy/image via PR. Review and merge the tag PR. Compare the ci SHA, bot commit, Argo revision and /health model_version. Argo ignores replicas so the HPA can change them. For the controlled failure, use only a dedicated lab deployment with no other consumers of main.
+Merge a small change under `lab5/deploy/image` via PR. Compare the ci SHA with the GHCR tag, the tag in the bot commit and the value of `model_version` from /health. Argo's revision identifies the merge of the release PR. The image tag identifies the earlier source build. Argo ignores replicas so the HPA can scale them.
+
+### Broken release and Git revert
+
+Open **Actions → Lab 5 Argo CD rollback → Run workflow → main** for a fresh, isolated minikube demonstration. The job checks out a healthy revision, pushes a missing tag on a unique `lab5-drill/...` branch and points only its disposable Argo application at that branch. Both commits remain in GitHub. Never merge a drill branch. The usual platform check continues to reject missing images on release PRs.
+
+For the same demonstration on a dedicated local minikube cluster, start on a clean, current main with the full platform installed. Ensure Git can push branches to this repository, install jq and leave the tunnel and port 18080 free. The script starts its own tunnel. If a separate terminal is running `minikube tunnel`, stop that tunnel first.
 
 ```bash
+# From lab5, after setup
 git switch main && git pull --ff-only
-git switch -c lab5-bad-release
-sed -i 's/^    newTag:.*/    newTag: this-tag-does-not-exist/' deploy/base/kustomization.yaml
-git commit -am "Lab 5 controlled missing image"
-git push -u origin lab5-bad-release
-# Open a PR and squash merge. Wait for Argo sync.
-kubectl -n churn get pods
-kubectl -n churn get events --sort-by=.lastTimestamp
-curl -fsS localhost:8080/health
-git switch main && git pull --ff-only
-git log -3 --oneline -- deploy/base/kustomization.yaml
-# Substitute the verified squash commit SHA below.
-git switch -c lab5-recovery
-git revert --no-edit BAD_SQUASH_SHA
-git push -u origin lab5-recovery
-# Merge the recovery PR. Wait for Argo to observe the revert.
-kubectl -n argocd get applications
-kubectl -n churn rollout status deploy/churn-api
+bash deploy/rollback.sh
+# In another terminal during the drill
+kubectl -n churn get pods -w
+kubectl -n argocd get applications -w
 ```
 
-A missing tag should produce ErrImagePull then ImagePullBackOff. With maxUnavailable zero and one surge slot the old pods remain available, at the cost of extra capacity. Synced can coexist with Progressing or Degraded. A direct rollout undo would conflict with Argo self-healing.
+The drill shortens the rollout deadline to 90 seconds only on the bad commit. Watch for ImagePullBackOff, two available replicas and a healthy response from the old version. Argo can be Synced and Degraded together because Git specifies an image that cannot run. The script executes `git revert --no-edit` on the bad commit, pushes the revert, checks its exact Argo revision and waits for Healthy. It restores the original tracking revision on exit. A ConfigMap lock in argocd prevents overlapping drills. If an interrupted run leaves that lock, verify no drill is running, restore the Application from deploy/argocd/application.yaml and then remove only the churn-rollback-lock ConfigMap. A direct rollout undo would conflict with Argo self-healing. Keeping maxUnavailable at zero costs one surge slot during a rollout.
 
 ## Observe traffic
 
@@ -94,7 +90,7 @@ kubectl -n churn get hpa -w
 bash loadtest/run.sh
 ```
 
-Open http://localhost:3000/d/churn-lab5 and http://localhost:9090/alerts. Check Prometheus targets first. The four panels show request rate, p95 seconds, 5xx fraction and cumulative probability buckets. During idle periods a missing ratio is not proof of availability. The five-minute SLO targets at least 99% non-5xx responses and p95 under 300 ms. A breach lasting two minutes triggers an alert. The lab definition counts 4xx as available, so check k6 status 200 separately.
+For the Gateway load balancer address, keep `minikube tunnel` running in another terminal after setup. Open http://localhost:3000/d/churn-lab5 and http://localhost:9090/alerts. Check Prometheus targets first. The four panels show request rate, p95 seconds, 5xx fraction and a prediction heatmap. Grafana converts the cumulative Prometheus buckets into probability intervals. During idle periods a missing ratio is not proof of availability. The five-minute SLO targets at least 99% non-5xx responses and p95 under 300 ms. A breach lasting two minutes triggers an alert. The lab definition counts 4xx as available, so check k6 status 200 separately.
 
 k6 ramps to 20 then 60 users and back to zero over three minutes. It uses cluster DNS and fresh connections to distribute load. A failed threshold produces a nonzero exit. Record actual p95, failure fraction and replica count. The HPA targets 60% of 100m CPU requested per pod (60m), between two and six pods. Investigate unknown CPU with kubectl top pods -n churn. Scaling can lag bursts and cannot fix a slow downstream service.
 
@@ -112,7 +108,7 @@ Review [COST.md](COST.md). For the recording, follow the assignment's identity a
 
 ## Local gateway and access
 
-Install OpenSSL. The installer creates the restricted namespace separately from Argo CD, which can manage only the listed namespaced resource types. For private GHCR, supply a dedicated Docker config JSON containing only a read-only GHCR credential via `GHCR_CONFIG=/secure/path/config.json bash deploy/setup.sh`. Keep this file outside Git. Public images need no credentials.
+Install OpenSSL. The installer keeps the starter values file unchanged and overrides its classroom password at runtime using a generated or previously stored Grafana password. The installer creates the restricted namespace separately from Argo CD, which can manage only the listed namespaced resource types. For private GHCR, supply a dedicated Docker config JSON containing only a read-only GHCR credential via `GHCR_CONFIG=/secure/path/config.json bash deploy/setup.sh`. Keep this file outside Git. Public images need no credentials.
 
 The gateway terminates TLS with a local 30-day certificate for localhost. Only /health and /predict are routed. Prometheus scrapes /metrics internally. The extra alert covers missing or down scrape targets. With the Envoy service forwarded locally from 443 to 9443, test with:
 

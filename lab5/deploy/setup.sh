@@ -14,7 +14,25 @@ helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm --version v1.9
 # Prometheus and Grafana settings live in monitoring/values.yaml.
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
-helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version 96.2.1 -n monitoring --create-namespace -f monitoring/values.yaml --wait --timeout 12m
+# Keep the distributed values file intact. Never deploy its public classroom password.
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/key" "$tmp/cert" "$tmp/grafana"; rmdir "$tmp"' EXIT
+if kubectl -n monitoring get secret monitoring-grafana >/dev/null 2>&1; then
+  kubectl -n monitoring get secret monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d >"$tmp/grafana"
+  test -s "$tmp/grafana"
+else
+  openssl rand -hex 24 | tr -d '\n' >"$tmp/grafana"
+fi
+helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --version 96.2.1 \
+  -n monitoring --create-namespace -f monitoring/values.yaml \
+  --set-file grafana.adminPassword="$tmp/grafana" \
+  --set grafana.sidecar.datasources.uid=prometheus \
+  --set grafana.sidecar.dashboards.searchNamespace=monitoring \
+  --set prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues=true \
+  --set prometheus.prometheusSpec.ruleSelectorNilUsesHelmValues=true \
+  --set-json 'prometheus.prometheusSpec.serviceMonitorNamespaceSelector={"matchExpressions":[{"key":"kubernetes.io/metadata.name","operator":"In","values":["monitoring","churn"]}]}' \
+  --set-json 'prometheus.prometheusSpec.ruleNamespaceSelector={"matchExpressions":[{"key":"kubernetes.io/metadata.name","operator":"In","values":["monitoring","churn"]}]}' \
+  --wait --timeout 12m
 
 # Argo CD
 kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
@@ -32,8 +50,6 @@ if [[ -n "${GHCR_CONFIG:-}" ]]; then
   kubectl -n churn patch serviceaccount default --type strategic -p '{"imagePullSecrets":[{"name":"ghcr-pull"}]}'
 fi
 if ! kubectl -n churn get secret churn-tls >/dev/null 2>&1; then
-  tmp=$(mktemp -d)
-  trap 'rm -f "$tmp/key" "$tmp/cert"; rmdir "$tmp"' EXIT
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=localhost \
     -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' -keyout "$tmp/key" -out "$tmp/cert"
   kubectl -n churn create secret tls churn-tls --key="$tmp/key" --cert="$tmp/cert"

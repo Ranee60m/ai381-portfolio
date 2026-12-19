@@ -66,8 +66,10 @@ async def observe(request: Request, call_next):
 
 
 @app.get("/health")
-def health():
+def health(response: Response):
     """Which model is running, trained on which data, from which commit."""
+    # A rollout check must see the version served by this pod on every request.
+    response.headers["Cache-Control"] = "no-store"
     return {"status": "ok", **meta}
 
 

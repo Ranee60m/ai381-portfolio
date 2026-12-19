@@ -98,7 +98,7 @@
     {
       "id": 4,
       "title": "Prediction distribution",
-      "type": "timeseries",
+      "type": "heatmap",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -120,9 +120,31 @@
         {
           "refId": "A",
           "expr": "sum by (le) (rate(churn_prediction_probability_bucket{namespace=\"churn\"}[5m]))",
-          "legendFormat": "P \u2264 {{le}}"
+          "legendFormat": "{{le}}",
+          "format": "heatmap",
+          "range": true,
+          "instant": false
         }
-      ]
+      ],
+      "options": {
+        "calculate": false,
+        "color": {
+          "mode": "scheme",
+          "scheme": "Oranges",
+          "steps": 64
+        },
+        "legend": {
+          "show": true
+        },
+        "tooltip": {
+          "show": true
+        },
+        "yAxis": {
+          "unit": "none",
+          "decimals": 1
+        }
+      },
+      "description": "Each row counts predictions per second in one probability interval. Grafana converts the cumulative Prometheus buckets into separate bins."
     }
   ]
 }

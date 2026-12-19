@@ -33,7 +33,9 @@ test "$(curl --connect-timeout 4 --max-time 12 -sS --cacert "$tmp/cert" -o /dev/
 password=$(kubectl -n monitoring get secret monitoring-grafana -o jsonpath='{.data.admin-password}' | base64 -d)
 curl --connect-timeout 4 --max-time 12 -fsS --retry 18 --retry-all-errors --retry-delay 4 -u "admin:$password" http://127.0.0.1:13000/api/dashboards/uid/churn-lab5 >"$tmp/dashboard"
 unset password
-jq -e '.dashboard.panels | length==4' "$tmp/dashboard"
+jq -e '.dashboard.panels | length == 4 and any(.[];
+  .title == "Prediction distribution" and .type == "heatmap" and
+  .options.calculate == false and .targets[0].format == "heatmap")' "$tmp/dashboard"
 jq -r '.dashboard.panels[].title' "$tmp/dashboard"
 query() {
   curl --connect-timeout 4 --max-time 12 -fsSG http://127.0.0.1:19090/api/v1/query --data-urlencode "query=$1" |
@@ -48,7 +50,10 @@ for attempt in {1..36}; do
       if query "$expr"; then ready=$((ready+1)); fi
     done < <(jq -r '.dashboard.panels[].targets[0].expr' "$tmp/dashboard")
     if [[ "$ready" == 4 ]]; then
-      curl --connect-timeout 4 --max-time 12 -fsS http://127.0.0.1:19090/api/v1/rules | jq -e '[.data.groups[] | select(.name=="churn-api-slo") | .rules[] | select(.type=="alerting" and .health=="ok") | .name] | select(length==3)'
+      curl --connect-timeout 4 --max-time 12 -fsS http://127.0.0.1:19090/api/v1/rules |
+        jq -e '[.data.groups[] | select(.name=="churn-api-slo") | .rules[] |
+          select(.type=="alerting" and .health=="ok") | .name] | sort |
+          select(. == ["ChurnApiAvailabilitySLOBreach", "ChurnApiLatencySLOBreach", "ChurnApiNoHealthyTargets"])'
       echo 'Four dashboard queries returned data and both SLO recordings are available.'
       exit 0
     fi

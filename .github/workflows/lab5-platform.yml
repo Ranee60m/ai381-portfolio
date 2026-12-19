@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main]
-    paths: ['lab5/deploy/base/kustomization.yaml', '.github/workflows/lab5-platform.yml', 'lab5/monitoring/verify.sh']
+    paths: ['lab5/deploy/**', 'lab5/monitoring/**', '.github/workflows/lab5-platform.yml']
   push:
     branches: [main]
-    paths: ['lab5/deploy/base/kustomization.yaml']
+    paths: ['lab5/deploy/base/**', 'lab5/deploy/argocd/**', 'lab5/deploy/setup.sh', 'lab5/monitoring/**']
 permissions:
   contents: read
 jobs:

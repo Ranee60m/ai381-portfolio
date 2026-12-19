@@ -15,8 +15,19 @@ original=$(app get application churn-api -o jsonpath='{.spec.source.targetRevisi
 branch="lab5-drill/${GITHUB_RUN_ID:-local}-$(openssl rand -hex 5)"
 work=$(mktemp -d)
 track() {
-  app patch application churn-api --type merge -p "$(jq -nc --arg ref "$1" '{spec:{source:{targetRevision:$ref}}}')"
+  app patch application churn-api --type merge -p "$(jq -nc --arg ref "$1" '{spec:{source:{targetRevision:$ref}}}')" || return 1
   app annotate application churn-api argocd.argoproj.io/refresh=hard --overwrite
+}
+restore() {
+  for attempt in 1 2 3; do
+    if track "$original" && [[ "$(app get application churn-api -o jsonpath='{.spec.source.targetRevision}')" == "$original" ]]; then
+      changed=
+      return 0
+    fi
+    sleep 3
+  done
+  echo "Could not restore Argo revision $original. Inspect the churn-api Application." >&2
+  return 1
 }
 wait_revision() {
   app wait application/churn-api --for=jsonpath='{.status.sync.revision}'="$1" --timeout=5m
@@ -27,7 +38,8 @@ show() {
   kubectl -n churn get pods -l app=churn-api
 }
 cleanup() {
-  if [[ -n "${changed:-}" ]]; then track "$original" || echo "Restore Argo revision $original" >&2; fi
+  local rc=$?
+  if [[ -n "${changed:-}" ]]; then restore || rc=1; fi
   if [[ -n "${pending:-}" ]]; then
     if [[ "$(demo rev-parse HEAD)" == "$bad" ]]; then demo revert --no-edit "$bad" || true; fi
     if demo diff --quiet "$base" HEAD; then demo push origin "HEAD:refs/heads/$branch" || true; fi
@@ -37,8 +49,13 @@ cleanup() {
   git worktree remove "$work/repo" 2>/dev/null || true
   rm -f "$work/forward" "$work/tunnel"
   rmdir "$work" 2>/dev/null || true
+  if [[ -n "${locked:-}" ]]; then app delete configmap churn-rollback-lock --ignore-not-found || rc=1; fi
+  exit "$rc"
 }
 trap cleanup EXIT
+app create configmap churn-rollback-lock --from-literal=branch="$branch"
+locked=yes
+[[ "$(app get application churn-api -o jsonpath='{.spec.source.targetRevision}')" == "$original" ]]
 git worktree add --detach "$work/repo" "$base"
 demo() { git -C "$work/repo" "$@"; }
 minikube tunnel >"$work/tunnel" 2>&1 &
@@ -88,8 +105,7 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit"
   echo "[Broken rollout]($url/$bad) → [git revert]($url/$good). Argo CD reconciled both revisions. Two replicas stayed available at failure." >> "$GITHUB_STEP_SUMMARY"
 fi
-track "$original"
-changed=
+restore
 if [[ "$original" == main ]]; then base=$(git ls-remote --exit-code origin refs/heads/main | cut -f1); fi
 wait_revision "$base"
 app wait application/churn-api --for=jsonpath='{.status.health.status}'=Healthy --timeout=4m

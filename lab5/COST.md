@@ -2,6 +2,8 @@
 
 The baseline is **$171.67 for AKS** and **$0.00 for Container Apps** with unused monthly grants. Each alternative runs the same light workload in East US. Use USD, Linux, pay as you go, 730 hours and no reservations in the [Azure Pricing Calculator](https://azure.microsoft.com/en-us/pricing/calculator/). The unit prices below come from the linked Microsoft retail meters, checked 19 December 2026.
 
+In the calculator, the AKS nodes and disks came to $149.76, the load balancer to $18.26 and the public address to $3.65. Entering 0.066667 GB/day in Analytics Logs produced 2 GB over 30 days and a $0 charge. Container Apps also returned $0 at 0.1 million requests with zero minimum replicas. To reproduce the 30 active hours, use concurrency 1 and 1,080 ms per request as a compute budgeting assumption. The measured API latency is reported [separately](reports/).
+
 | Meter and monthly quantity | AKS Free tier | Container Apps Consumption |
 |---|---:|---:|
 | Two [D2s v5 nodes][vm], 2 × 730 h × $0.096 | $140.16 | — |

@@ -18,7 +18,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Reject superseded automatic releases before testing them
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'gitops/churn-')
+        run: |
+          source_sha=${GITHUB_HEAD_REF#gitops/churn-}
+          bash lab5/deploy/check-release.sh "$source_sha"
+          test "$(awk '/newTag:/{print $2}' lab5/deploy/base/kustomization.yaml | tr -d '"')" = "${source_sha::7}"
       - name: Install minikube and Helm
         run: |
           curl -fsSL https://storage.googleapis.com/minikube/releases/v1.38.0/minikube-linux-amd64 -o /tmp/minikube

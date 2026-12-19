@@ -21,9 +21,11 @@ Expect `lab5/deploy/base`, `Synced` and `Healthy` once reconciliation finishes. 
 
 ## First release
 
+Use `bash deploy/setup.sh` to install monitoring. The example in the unchanged course values file contains a public placeholder password and broad discovery settings. The installer supplies a private password, limits monitor and rule discovery to labeled resources in churn and monitoring, and loads dashboard ConfigMaps only from monitoring.
+
 1. The ci workflow builds the Lab 3 champion, smoke-tests it in a restricted container, scans it and publishes a seven-character image tag on main. The tag for [the first successful release](https://github.com/Ranee60m/ai381-portfolio/actions/runs/49003403482) is `f0d3830`.
 2. After CI publishes, gitops-bump checks the GHCR image and rendered manifest, then pushes a one-file release commit on `gitops/churn-<SHA>`. Open the comparison link in the workflow summary and create a PR to main. A maintainer opening this PR triggers the protected checks even when GitHub restricts bot-created PRs.
-3. To automate PR creation, configure a repository-scoped Actions secret `GITOPS_TOKEN` with Contents and Pull requests write access. If configured, review the PR linked in the summary. Verify the image SHA, wait for required checks and merge the release PR. Argo CD follows main. A tag-only merge does not rebuild the image. Never put credentials in Git.
+3. To automate PR creation, configure a repository-scoped Actions secret `GITOPS_TOKEN` with Contents and Pull requests write access. If configured, review the PR linked in the summary. Verify the image SHA, wait for required checks and merge the release PR. Argo CD follows main. A tag-only merge does not rebuild the image. The workflow checks current main before proposing a tag and repeats this check on release PRs. Close any superseded release PR. Never put credentials in Git.
 4. Verify anonymous pull access to the GHCR package or configure a pull secret. Pull main locally after merging the release PR.
 
 For a folder-only move, include `[no image release]` in the merge commit message to retain the current image tag. The build, scan and platform checks still run. Ordinary image changes publish as before, and a manual ci run on main can request a fresh build and release.
@@ -75,7 +77,7 @@ kubectl -n churn get pods -w
 kubectl -n argocd get applications -w
 ```
 
-The drill shortens the rollout deadline to 90 seconds only on the bad commit. Watch for ImagePullBackOff, two available replicas and a healthy response from the old version. Argo can be Synced and Degraded together because Git specifies an image that cannot run. The script executes `git revert --no-edit` on the bad commit, pushes the revert, checks its exact Argo revision and waits for Healthy. It restores the original tracking revision on exit. A direct rollout undo would conflict with Argo self-healing. Keeping maxUnavailable at zero costs one surge slot during a rollout.
+The drill shortens the rollout deadline to 90 seconds only on the bad commit. Watch for ImagePullBackOff, two available replicas and a healthy response from the old version. Argo can be Synced and Degraded together because Git specifies an image that cannot run. The script executes `git revert --no-edit` on the bad commit, pushes the revert, checks its exact Argo revision and waits for Healthy. It restores the original tracking revision on exit. A ConfigMap lock in argocd prevents overlapping drills. If an interrupted run leaves that lock, verify no drill is running, restore the Application from deploy/argocd/application.yaml and then remove only the churn-rollback-lock ConfigMap. A direct rollout undo would conflict with Argo self-healing. Keeping maxUnavailable at zero costs one surge slot during a rollout.
 
 ## Observe traffic
 

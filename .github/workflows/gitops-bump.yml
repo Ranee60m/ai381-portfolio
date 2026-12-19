@@ -33,16 +33,11 @@ jobs:
           set -euo pipefail
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
           manifest=lab5/deploy/base/kustomization.yaml
-          git merge-base --is-ancestor "$SHA" HEAD
-          if ! git diff --quiet "$SHA" HEAD -- lab5/deploy/image lab3/src lab3/artifacts lab3/requirements.txt lab3/Dockerfile .github/workflows/ci.yml; then
-            echo "A newer image source change supersedes $SHA"
-            exit 0
-          fi
-          # Only source changes supersede a build. An older tag PR can land
-          # while this build is running. Apply the new tag to the current file.
           tag=${SHA::7}
           image="ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
           docker buildx imagetools inspect "$image"
+          bash lab5/deploy/check-release.sh "$SHA"
+          git switch --detach origin/main
           branch="gitops/churn-$SHA"
           test "$(grep -c '^    newTag:' "$manifest")" -eq 1
           sed -i -E "s|^    newTag:.*|    newTag: \"$tag\"|" "$manifest"
@@ -59,6 +54,7 @@ jobs:
           git fetch origin "refs/heads/$branch"
           test "$(git rev-parse FETCH_HEAD:$manifest)" = "$(git hash-object "$manifest")"
           test "$(git diff --name-only origin/main...FETCH_HEAD -- . ":(exclude)$manifest")" = ""
+          bash lab5/deploy/check-release.sh "$SHA"
           echo "Verified [$tag]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$(git rev-parse FETCH_HEAD)) on $branch." >> "$GITHUB_STEP_SUMMARY"
           # A PR created with the built-in token can leave required checks pending.
           # In that case the maintainer opens it from this exact bot commit.

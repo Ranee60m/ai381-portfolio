@@ -27,6 +27,11 @@ helm upgrade --install monitoring prometheus-community/kube-prometheus-stack --v
   -n monitoring --create-namespace -f monitoring/values.yaml \
   --set-file grafana.adminPassword="$tmp/grafana" \
   --set grafana.sidecar.datasources.uid=prometheus \
+  --set grafana.sidecar.dashboards.searchNamespace=monitoring \
+  --set prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues=true \
+  --set prometheus.prometheusSpec.ruleSelectorNilUsesHelmValues=true \
+  --set-json 'prometheus.prometheusSpec.serviceMonitorNamespaceSelector={"matchExpressions":[{"key":"kubernetes.io/metadata.name","operator":"In","values":["monitoring","churn"]}]}' \
+  --set-json 'prometheus.prometheusSpec.ruleNamespaceSelector={"matchExpressions":[{"key":"kubernetes.io/metadata.name","operator":"In","values":["monitoring","churn"]}]}' \
   --wait --timeout 12m
 
 # Argo CD

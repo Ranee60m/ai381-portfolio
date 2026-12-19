@@ -35,7 +35,8 @@ curl --connect-timeout 4 --max-time 12 -fsS --retry 18 --retry-all-errors --retr
 unset password
 jq -e '.dashboard.panels | length == 4 and any(.[];
   .title == "Prediction distribution" and .type == "heatmap" and
-  .options.calculate == false and .targets[0].format == "heatmap")' "$tmp/dashboard"
+  .options.calculate == false and .targets[0].format == "heatmap" and
+  (.targets[0].expr | contains("churn_prediction_probability_bucket{")))' "$tmp/dashboard"
 jq -r '.dashboard.panels[].title' "$tmp/dashboard"
 query() {
   curl --connect-timeout 4 --max-time 12 -fsSG http://127.0.0.1:19090/api/v1/query --data-urlencode "query=$1" |

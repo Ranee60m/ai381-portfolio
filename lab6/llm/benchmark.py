@@ -81,7 +81,9 @@ def main() -> None:
     ap.add_argument("--model", default=settings.model())
     ap.add_argument("--requests", type=int, default=8, help="requests per concurrency level")
     ap.add_argument("--max-tokens", type=int, default=128)
-    ap.add_argument("--cost-per-hour", type=float, default=0.0, help="what the server costs per hour in USD (cloud only)")
+    ap.add_argument(
+        "--cost-per-hour", type=float, default=0.0, help="what the server costs per hour in USD (cloud only)"
+    )
     a = ap.parse_args()
 
     print("warming up (the first request is slow: the model loads into memory)...")
@@ -94,7 +96,9 @@ def main() -> None:
         cost = "n/a"
         if a.cost_per_hour and r["tokens_per_s"]:
             cost = f"{a.cost_per_hour / (r['tokens_per_s'] * 3600) * 1_000_000:.2f}"
-        print(f"| {r['concurrency']} | {r['ttft_median']:.2f} | {r['ttft_worst']:.2f} | {r['tokens_per_s']:.3f} | {cost} |")
+        print(
+            f"| {r['concurrency']} | {r['ttft_median']:.2f} | {r['ttft_worst']:.2f} | {r['tokens_per_s']:.3f} | {cost} |"
+        )
 
 
 if __name__ == "__main__":

@@ -21,13 +21,6 @@ from pathlib import Path
 ENV_FILE = Path(__file__).resolve().parent / ".env"
 
 
-def run(cmd: list[str]) -> str:
-    try:
-        return subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=30).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
-
 def ram_gb() -> float:
     system = platform.system()
     try:
@@ -51,11 +44,14 @@ def ram_gb() -> float:
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
             return m.ullTotalPhys / 2**30
         if system == "Darwin":
-            return int(run(["sysctl", "-n", "hw.memsize"]) or 0) / 2**30
+            memory = subprocess.run(
+                ["sysctl", "-n", "hw.memsize"], check=True, capture_output=True, text=True, timeout=10
+            )
+            return int(memory.stdout) / 2**30
         for line in Path("/proc/meminfo").read_text().splitlines():
             if line.startswith("MemTotal:"):
                 return int(line.split()[1]) / 2**20
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
         pass
     return 0.0
 
@@ -63,16 +59,28 @@ def ram_gb() -> float:
 def nvidia_gpu() -> tuple[str, float] | None:
     if not shutil.which("nvidia-smi"):
         return None
-    out = run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"])
-    if not out:
+    try:
+        result = subprocess.run(
+            ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        name, mib = result.stdout.splitlines()[0].rsplit(",", 1)
+        return name.strip(), float(mib) / 1024
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
         return None
-    name, mib = out.splitlines()[0].rsplit(",", 1)
-    return name.strip(), float(mib) / 1024
 
 
 def docker_memory_gb() -> float:
-    out = run(["docker", "info", "--format", "{{.MemTotal}}"])
-    return int(out) / 2**30 if out.isdigit() else 0.0
+    try:
+        result = subprocess.run(
+            ["docker", "info", "--format", "{{.MemTotal}}"], check=True, capture_output=True, text=True, timeout=10
+        )
+        return int(result.stdout) / 2**30
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0.0
 
 
 def choose(force_cpu: bool = False) -> dict:
@@ -92,7 +100,7 @@ def choose(force_cpu: bool = False) -> dict:
             "mode": "mac",
             "model": "qwen3:4b-instruct" if ram >= 16 else "qwen2.5:3b",
             "parallel": 2,
-            "upstream": "http://host.docker.internal:11434",
+            "upstream": "http://127.0.0.1:11434",
             "why": f"Apple Silicon Mac with {ram:.0f} GB of memory (Docker cannot use the Mac GPU, the Ollama app can)",
         }
     why = "CPU chosen with --cpu" if force_cpu else ("GPU too small" if gpu else "no NVIDIA GPU found")
@@ -115,7 +123,7 @@ def commands(c: dict) -> list[str]:
         return [
             "Install the Ollama app (ollama.com), open it once, then:",
             f"ollama pull {c['model']}",
-            "docker compose -f llm/docker-compose.yml up -d --no-deps llm-gateway",
+            "GATEWAY_HOST=127.0.0.1 LLM_UPSTREAM=http://127.0.0.1:11434 python -m llm.gateway  # keep this terminal open",
         ]
     return [
         "docker compose -f llm/docker-compose.yml up -d",

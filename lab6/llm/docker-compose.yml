@@ -35,7 +35,6 @@ services:
       LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
     ports: ["${GATEWAY_BIND:-127.0.0.1}:8001:8001"]
     volumes: ["./gateway.py:/app/gateway.py:ro"]
-    extra_hosts: ["host.docker.internal:host-gateway"]   # for the Ollama app on a Mac
     depends_on: [ollama]
 
   vllm:                               # optional, for laptops with 8 GB or more free for Docker:

@@ -192,4 +192,4 @@ class Gateway(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"LLM gateway on :{PORT} -> {UPSTREAM}  (metrics on /metrics)", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", PORT), Gateway).serve_forever()
+    ThreadingHTTPServer((os.getenv("GATEWAY_HOST", "0.0.0.0"), PORT), Gateway).serve_forever()

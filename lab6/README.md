@@ -21,7 +21,7 @@ curl -fsS http://localhost:8001/v1/models
 python -m llm.benchmark
 ```
 
-The measurements used CPU and `qwen2.5:3b`. On a supported GPU, follow the commands printed by the chooser or pass `--cpu` for the measured setup. Wait for the download to finish. The gateway exposes the model list, chat completions, health and metrics. Only run it on a trusted network. The agent applies the input filters before retrieval. Calling the chat endpoint directly bypasses those filters.
+The measurements used CPU and `qwen2.5:3b`. On a supported GPU, follow the commands printed by the chooser or pass `--cpu` for the measured setup. On Apple Silicon the chooser uses the native Ollama app and a local Python gateway. For the minikube walkthrough use the CPU Compose setup. Wait for the download to finish. The gateway exposes the model list, chat completions, health and metrics. Only run it on a trusted network. The agent applies the input filters before retrieval. Calling the chat endpoint directly bypasses those filters.
 
 ## Reproduce the cloud-size run
 

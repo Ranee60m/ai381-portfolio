@@ -45,3 +45,12 @@ def test_gate_enforces_both_metrics_and_allows_exact_only():
     assert summarize(rows, 0.80, "test")["passed"]
     rows[0].update(exact=False, judge=1.0)
     assert not summarize(rows, 0.80, "test")["passed"]
+
+
+def test_judge_accepts_one_unambiguous_grade():
+    from llm.eval.run_eval import parse_grade
+
+    assert parse_grade("SCORE: 5") == 1
+    assert parse_grade("3") == 0.5
+    assert parse_grade("SCORE: 4.5") == 0
+    assert parse_grade("SCORE: 5 or 1") == 0

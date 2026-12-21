@@ -1,0 +1,23 @@
+{
+  "answer": "The probability of this customer leaving, based on the churn model, is 0.824. The model version used for this prediction is b9b500e.",
+  "sources": [
+    "05_privacy.md",
+    "02_retention.md"
+  ],
+  "tool_calls": [
+    {
+      "name": "predict_churn",
+      "arguments": {
+        "support_calls": 3,
+        "tenure_months": 5,
+        "monthly_charges": 89.9,
+        "contract": "month-to-month",
+        "internet_service": "fiber"
+      },
+      "result": {
+        "churn_probability": 0.824,
+        "model_version": "b9b500e"
+      }
+    }
+  ]
+}

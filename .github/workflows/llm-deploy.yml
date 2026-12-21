@@ -1,0 +1,63 @@
+# Optional Option A. No Azure resource is created on a push or pull request.
+name: llm-deploy
+on:
+  workflow_dispatch:
+    inputs:
+      location:
+        description: Allowed Azure region
+        required: true
+        type: string
+      image_tag:
+        description: Seven-character SHA tag from a successful llm-image run
+        type: string
+        required: true
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      GROUP: ai381-lab6-rg
+      APP: ai381-llm
+      ENVIRONMENT: ai381-lab6-env
+      LOCATION: ${{ inputs.location }}
+      TAG: ${{ inputs.image_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check public image before creating resources
+        run: |
+          [[ "$TAG" =~ ^[a-f0-9]{7}$ ]]
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-llm:$TAG"
+          docker manifest inspect "$image" >/dev/null
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Serve the published image on Azure Container Apps
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt
+          az group create -n "$GROUP" -l "$LOCATION" -o none
+          az containerapp env show -n "$ENVIRONMENT" -g "$GROUP" -o none 2>/dev/null ||
+            az containerapp env create -n "$ENVIRONMENT" -g "$GROUP" -l "$LOCATION" -o none
+          if az containerapp show -n "$APP" -g "$GROUP" -o none 2>/dev/null; then
+            az containerapp update -n "$APP" -g "$GROUP" --image "$IMAGE" -o none
+          else
+            az containerapp create -n "$APP" -g "$GROUP" --environment "$ENVIRONMENT" --image "$IMAGE" \
+              --target-port 11434 --ingress external --cpu 2.0 --memory 4.0Gi --min-replicas 0 --max-replicas 1 -o none
+          fi
+          host=$(az containerapp show -n "$APP" -g "$GROUP" --query properties.configuration.ingress.fqdn -o tsv)
+          echo "LLM_URL=https://$host/v1" >> "$GITHUB_ENV"
+      - name: Measure Azure throughput
+        shell: bash
+        working-directory: lab6
+        run: |
+          curl -fsS --retry 30 --retry-delay 10 --retry-all-errors "$LLM_URL/models"
+          echo "Endpoint `$LLM_URL`" >> "$GITHUB_STEP_SUMMARY"
+          python3 -m llm.benchmark --base-url "$LLM_URL" --model qwen2.5:3b --cost-per-hour 0.216 | tee -a "$GITHUB_STEP_SUMMARY"

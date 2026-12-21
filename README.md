@@ -1,5 +1,11 @@
 # AI381 Portfolio
 
+## Lab 6 — LLM serving, tracing and evaluation
+
+[Run the bilingual agent](lab6/README.md) · [Benchmarks and cost](lab6/COST.md) · [MLflow trace](lab6/reports/trace-agent.png) · [Evaluation](lab6/reports/llm_eval.json) · [Dashboard](lab6/reports/dashboard.png)
+
+The agent uses Qwen with Ollama and calls the Lab 5 churn API. The Option B workflow publishes the model image to GHCR and measures it at 2 vCPU and 4 GiB.
+
 ## Lab 5 — Kubernetes, GitOps and observability
 
 Start in [lab5/](lab5/README.md) for setup, deployment, rollback and monitoring. The service uses the model from [Lab 3](lab3/README.md).

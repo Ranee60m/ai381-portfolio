@@ -1,0 +1,4 @@
+# Match the serialized champion used by the Lab 5 FastAPI service.
+-r ../lab3/requirements.txt
+openai==3.28.0
+mlflow==3.17.0

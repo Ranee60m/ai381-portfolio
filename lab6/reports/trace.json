@@ -1,0 +1,63 @@
+{
+  "request_id": "tr-e607416674424771c4cc833645ecc678",
+  "trace_name": "run_agent",
+  "status": "OK",
+  "execution_time_ms": 40899,
+  "input_tokens": 871,
+  "output_tokens": 94,
+  "total_tokens": 965,
+  "spans": [
+    {
+      "name": "run_agent",
+      "type": "AGENT",
+      "status": "OK",
+      "span_id": "55755ec6346a42df",
+      "parent_span_id": null,
+      "duration_ms": 40899.627746
+    },
+    {
+      "name": "retrieve",
+      "type": "RETRIEVER",
+      "status": "OK",
+      "span_id": "daf1dfb3ea51f840",
+      "parent_span_id": "55755ec6346a42df",
+      "duration_ms": 19.532203
+    },
+    {
+      "name": "Completions",
+      "type": "CHAT_MODEL",
+      "status": "OK",
+      "span_id": "2fca28754b70732c",
+      "parent_span_id": "55755ec6346a42df",
+      "duration_ms": 24292.898919,
+      "usage": {
+        "input_tokens": 486,
+        "output_tokens": 56,
+        "total_tokens": 542,
+        "cache_read_input_tokens": 3
+      }
+    },
+    {
+      "name": "predict_churn",
+      "type": "TOOL",
+      "status": "OK",
+      "span_id": "82ea1974e2f034d4",
+      "parent_span_id": "55755ec6346a42df",
+      "duration_ms": 66.407505
+    },
+    {
+      "name": "Completions",
+      "type": "CHAT_MODEL",
+      "status": "OK",
+      "span_id": "3693ff39c6b3dfb1",
+      "parent_span_id": "55755ec6346a42df",
+      "duration_ms": 16343.368554,
+      "usage": {
+        "input_tokens": 385,
+        "output_tokens": 38,
+        "total_tokens": 423,
+        "cache_read_input_tokens": 62
+      }
+    }
+  ]
+}

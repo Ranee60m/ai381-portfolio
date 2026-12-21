@@ -1,0 +1,72 @@
+name: llm-eval
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'lab6/llm/**'
+      - 'lab6/requirements*.txt'
+      - 'lab6/pyproject.toml'
+      - 'lab6/start-churn.sh'
+      - 'lab3/artifacts/**'
+      - 'lab3/src/schema.py'
+      - 'lab3/requirements.txt'
+      - 'lab5/deploy/image/main.py'
+      - '.github/workflows/llm-eval.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: llm-eval-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: lab6
+    env:
+      LLM_MODEL: qwen2.5:3b
+      LLM_BASE_URL: http://127.0.0.1:8001/v1
+      CHURN_API_URL: http://127.0.0.1:18080
+      MIN_QUALITY: "0.80"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+      - name: Install and test
+        run: |
+          python -m pip install -r requirements-dev.txt -r requirements-llm.txt
+          python -m ruff check llm
+          python -m pytest llm/tests -q
+      - name: Serve Qwen, the gateway and the Lab 5 predictor
+        run: |
+          bash start-churn.sh > "$RUNNER_TEMP/churn.log" 2>&1 &
+          python -m llm.gateway > "$RUNNER_TEMP/gateway.log" 2>&1 &
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 -e OLLAMA_CONTEXT_LENGTH=4096 \
+            -e OLLAMA_NUM_PARALLEL=2 -e OLLAMA_KEEP_ALIVE=-1 ollama/ollama:0.40.21
+          curl -fsS --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:11434/api/version
+          curl -fsS --retry 5 --retry-delay 2 --retry-all-errors "$CHURN_API_URL/health"
+          docker exec ollama ollama pull "$LLM_MODEL" > "$RUNNER_TEMP/model.log" 2>&1 || {
+            tail -c 1500 "$RUNNER_TEMP/model.log"; exit 1;
+          }
+          curl -fsS "$LLM_BASE_URL/models" | grep "$LLM_MODEL"
+      - name: Gate exact match and judge quality on all questions
+        run: python -m llm.eval.run_eval --threshold "$MIN_QUALITY" --out reports/local/ci.json
+      - name: Show scores
+        if: always()
+        run: |
+          if test -f reports/local/ci.json; then
+            jq '.summary' reports/local/ci.json | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+          else
+            tail "$RUNNER_TEMP/churn.log" "$RUNNER_TEMP/gateway.log" || true
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: golden-report
+          path: lab6/reports/local/ci.json
+          if-no-files-found: warn

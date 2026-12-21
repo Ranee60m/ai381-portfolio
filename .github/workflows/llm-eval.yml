@@ -29,7 +29,7 @@ jobs:
       LLM_MODEL: qwen2.5:3b
       LLM_BASE_URL: http://127.0.0.1:8001/v1
       CHURN_API_URL: http://127.0.0.1:18080
-      MIN_QUALITY: "0.80"
+      MIN_QUALITY: "0.99"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

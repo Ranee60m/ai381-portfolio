@@ -45,7 +45,7 @@ variable "image_tag" {
 variable "memory_mb" {
   description = "Memory limit in MiB. The combined memory and swap limit is set to the same value."
   type        = number
-  default     = 512
+  default     = 768
 
   validation {
     condition     = var.memory_mb >= 256 && floor(var.memory_mb) == var.memory_mb

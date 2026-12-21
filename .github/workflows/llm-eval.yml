@@ -54,6 +54,8 @@ jobs:
             tail -c 1500 "$RUNNER_TEMP/model.log"; exit 1;
           }
           curl -fsS "$LLM_BASE_URL/models" | grep "$LLM_MODEL"
+      - name: Demonstrate a retrieval regression in this disposable checkout only
+        run: mv llm/docs/05_privacy.md "$RUNNER_TEMP/05_privacy.md"
       - name: Gate exact match and judge quality on all questions
         run: python -m llm.eval.run_eval --threshold "$MIN_QUALITY" --out reports/local/ci.json
       - name: Show scores

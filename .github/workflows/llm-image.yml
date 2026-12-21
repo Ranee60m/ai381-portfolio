@@ -1,0 +1,37 @@
+name: llm-image
+on:
+  workflow_dispatch:
+  push:
+    branches: [lab6, main]
+    paths: ['lab6/llm/Dockerfile', 'lab6/cloud-size.sh', '.github/workflows/llm-image.yml']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build the CPU image with Qwen weights
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}-llm:${GITHUB_SHA::7}"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" lab6/llm
+      - name: Publish to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          echo "### Option B · `$IMAGE`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Pull the published image and measure at 2 vCPU and 4 GiB
+        run: |
+          echo 'Endpoint on Docker host `http://localhost:8003/v1`' >> "$GITHUB_STEP_SUMMARY"
+          bash lab6/cloud-size.sh | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - if: always()
+        run: docker logs --tail 35 ai381-llm || true

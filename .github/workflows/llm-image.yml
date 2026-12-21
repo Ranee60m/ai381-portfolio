@@ -19,14 +19,21 @@ jobs:
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}-llm:${GITHUB_SHA::7}"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
-          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+          docker build --provenance=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" lab6/llm
       - name: Publish to GHCR
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE"
+          if ! docker push "$IMAGE"; then
+            # Some accounts allow writes only to the portfolio's existing package.
+            fallback="ghcr.io/${GITHUB_REPOSITORY,,}:llm-${GITHUB_SHA::7}"
+            docker tag "$IMAGE" "$fallback"
+            docker push "$fallback"
+            echo "IMAGE=$fallback" >> "$GITHUB_ENV"
+            IMAGE=$fallback
+          fi
           echo "### Option B · `$IMAGE`" >> "$GITHUB_STEP_SUMMARY"
       - name: Pull the published image and measure at 2 vCPU and 4 GiB
         run: |

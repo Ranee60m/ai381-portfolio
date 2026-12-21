@@ -1,0 +1,8 @@
+owner     = "Ranee60m"
+prefix    = "ai381-ranee60m-lab4"
+image     = "ghcr.io/ranee60m/ai381-portfolio"
+image_tag = "0e74037"
+host_port = 8084
+
+# Windows PowerShell or Git Bash with Docker Desktop only
+# docker_host = "npipe:////./pipe/docker_engine"

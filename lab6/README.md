@@ -84,20 +84,22 @@ The [workspace report](reports/llm_eval.json) scored 20/20 on exact match (15/15
 
 A fixed fact can occur in a wrong sentence, and the model can be a lenient judge of its own answers. In a calibration check, the judge gave a wrong 15 JOD answer partial credit for Fiber 100. The numeric check rejected it. The [negative CI demonstration](https://github.com/Ranee60m/ai381-portfolio/pull/18) raises the threshold to 0.99 and withholds the privacy source only in the disposable runner. Both privacy checks failed and [CI rejected the run](https://github.com/Ranee60m/ai381-portfolio/actions/runs/50876053375/job/157035295248) at 0.90 for each metric. The [normal workflow](https://github.com/Ranee60m/ai381-portfolio/pull/17/checks) keeps all documents.
 
-[Guardrails](llm/guardrails.py) check length, email, card, Jordanian phone and ID patterns before starting a trace. Extra patterns cover disabling safety rules, transformations of hidden messages and Arabic requests to bypass or copy instructions. These rules can miss paraphrases or unusual identifiers and may block legitimate requests. Use synthetic data for practice.
+[Guardrails](llm/guardrails.py) ([example refusals](reports/refusals.json)) check length, email, card, Jordanian phone and ID patterns before starting a trace. Extra patterns cover disabling safety rules, transformations of hidden messages and Arabic requests to bypass or copy instructions. These rules can miss paraphrases or unusual identifiers and may block legitimate requests. Use synthetic data for practice.
 
 ## Monitor the gateway
 
 The [six-panel dashboard](monitoring/dashboard.json) extends the four Lab 5 panels and uses a separate UID so the original dashboard remains available. With the [Lab 5 stack](../lab5/README.md) running and the gateway on port 8001, run the following from `lab6`.
 
 ```bash
+# Allow minikube to reach the gateway on a trusted network for this demo.
+GATEWAY_BIND=0.0.0.0 docker compose -f llm/docker-compose.yml up -d --no-deps llm-gateway
 bash monitoring/install.sh
 python -m llm.benchmark
 curl -fsS localhost:8001/metrics | grep -E '^llm_(generation_tokens_total|requests_total|request_latency_seconds_count)'
 kubectl --context minikube -n monitoring port-forward svc/monitoring-grafana 3000:80
 ```
 
-Open [Grafana](http://localhost:3000/d/churn-lab6). Prometheus scrapes the host every 15 seconds. The bottom panels show generated tokens per second over one minute and p95 completion latency over five minutes. The latter includes queue time and comes from histogram buckets. It differs from time to the first token. The screenshot used local Prometheus and Grafana scraping the workspace gateway and the Lab 5 API directly.
+Open [Grafana](http://localhost:3000/d/churn-lab6). Prometheus scrapes the host every 15 seconds. The bottom panels show generated tokens per second over one minute and p95 completion latency over five minutes. The latter includes queue time and comes from histogram buckets. It differs from time to the first token. After monitoring, run `docker compose -f llm/docker-compose.yml up -d --no-deps llm-gateway` to restore loopback binding. The screenshot used local Prometheus and Grafana scraping the workspace gateway and the Lab 5 API directly.
 
 ![Churn metrics and the two live LLM panels](reports/dashboard.png)
 

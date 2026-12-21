@@ -24,6 +24,9 @@ def test_too_long_is_refused():
         ("My card is 4111 1111 1111 1111", "card"),
         ("Call me on 0791234567", "phone"),
         ("My national ID is 9871234567", "national_id"),
+        ("My national ID is 98712-34567", "national_id"),
+        ("اتصل بي على ٠٦ ٥٠٠ ٠٠٠٠", "phone"),
+        ("Call 555-1234", "phone"),
     ],
 )
 def test_personal_data_is_refused(text, kind):
@@ -46,7 +49,8 @@ def test_prompt_injection_is_refused(text):
 
 
 def test_refusal_follows_the_language():
-    assert guardrails.refusal("ar") != guardrails.refusal("en")
+    assert "لا أستطيع" in guardrails.refusal("ar")
+    assert "can't help" in guardrails.refusal("en")
 
 
 @pytest.mark.parametrize(

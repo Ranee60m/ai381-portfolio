@@ -17,6 +17,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 UPSTREAM = os.getenv("LLM_UPSTREAM", "http://localhost:11434").rstrip("/")
@@ -132,24 +133,30 @@ class Gateway(BaseHTTPRequestHandler):
             headers["Authorization"] = self.headers["Authorization"]
         req = urllib.request.Request(UPSTREAM + self.path, data=body, headers=headers, method=self.command)
         start, first, usage, status = time.perf_counter(), None, None, "ok"
+        started = False
         try:
             with urllib.request.urlopen(req, timeout=900) as resp:
-                self.send_response(resp.status)
-                self.send_header("Content-Type", resp.headers.get("Content-Type", "application/json"))
+                content_type = resp.headers.get("Content-Type", "application/json")
                 if not stream:
                     data = resp.read()
-                    self.send_header("Content-Length", str(len(data)))
-                    self.end_headers()
-                    self.wfile.write(data)
                     if payload is not None:
                         usage = json.loads(data).get("usage")
+                    started = True
+                    self._send(resp.status, data, content_type)
                 else:
+                    self.send_response(resp.status)
+                    self.send_header("Content-Type", content_type)
+                    started = True
                     self.end_headers()
+                    complete = False
                     for raw in resp:
                         self.wfile.write(raw)
                         self.wfile.flush()
                         line = raw.decode("utf-8", "replace").strip()
-                        if not line.startswith("data:") or line.endswith("[DONE]"):
+                        if line.startswith("data:") and line.endswith("[DONE]"):
+                            complete = True
+                            break
+                        if not line.startswith("data:"):
                             continue
                         chunk = json.loads(line[5:])
                         if chunk.get("usage"):
@@ -157,15 +164,22 @@ class Gateway(BaseHTTPRequestHandler):
                         choices = chunk.get("choices") or []
                         if first is None and choices and (choices[0].get("delta") or {}).get("content"):
                             first = time.perf_counter() - start
+                    if not complete:
+                        status = "error"
         except urllib.error.HTTPError as e:
             status = "error"
             self._send(e.code, e.read())
-        except (urllib.error.URLError, TimeoutError) as e:
+        except (OSError, HTTPException, ValueError):
             status = "error"
-            self._send(502, json.dumps({"error": f"model server not reachable at {UPSTREAM}: {e}"}).encode())
+            if not started:
+                self._send(502, b'{"error":"upstream generation failed"}')
+            # A partially sent stream must close without a second HTTP status.
+            self.close_connection = True
         if payload is None:
             return
-        labels = {"model": model}
+        # Bound label cardinality even for arbitrary model names on failed requests.
+        known = {"qwen2.5:3b", "qwen3:4b-instruct", "Qwen/Qwen3-0.6B", os.getenv("LLM_MODEL")}
+        labels = {"model": model if model in known else "other"}
         inc("llm_requests_total", {**labels, "status": status})
         if status == "ok":
             observe("llm_request_latency_seconds", labels, time.perf_counter() - start)

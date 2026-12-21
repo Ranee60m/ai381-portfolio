@@ -43,6 +43,8 @@ SYSTEM = (
 
 PREDICTION = re.compile(
     r"predict_churn|churn tool|\bleave\b|will .*churn|predict .*churn|churn (?:risk|probability) (?:for|of) (?:a |this )?customer"
+    r"|(?:will|likely|probability|risk).*customer.*cancel|customer.*likely to (?:cancel|churn)"
+    r"|هل (?:سيغادر|سيلغي) (?:هذا )?العميل|احتمال (?:مغادرة|انسحاب) هذا العميل"
     r"|توقع مغادرة|احتمال مغادرة (?:هذا )?العميل مع",
     re.IGNORECASE,
 )
@@ -162,7 +164,14 @@ def run_agent(question, client, model):
             result = predict_churn(**args)
             if not 0 <= result["churn_probability"] <= 1:
                 break
-        except (OSError, ValueError, TypeError, KeyError):
+        except OSError:
+            return {
+                "answer": "I could not reach the churn service or it rejected the request.",
+                "error": "prediction_request_failed",
+                "sources": sources,
+                "tool_calls": [],
+            }
+        except (ValueError, TypeError, KeyError):
             break
         tool_calls.append({"name": "predict_churn", "arguments": args, "result": result})
         messages.append(

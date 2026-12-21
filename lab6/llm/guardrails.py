@@ -19,8 +19,8 @@ REFUSAL = {"en": "I can't help with that request.", "ar": "لا أستطيع م�
 PII = {
     "email": re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+"),
     "card": re.compile(r"\b(?:\d[ -]?){13,19}\b"),
-    "phone": re.compile(r"(?:\+?962[ -]?|0)7[789][ -]?\d{3}[ -]?\d{4}\b"),
-    "national_id": re.compile(r"\b\d{10}\b"),
+    "phone": re.compile(r"(?<!\d)(?:(?:\+?962[ -]?|0)(?:7[789]|[2356])[ -]?\d{3}[ -]?\d{4}|\d{3}[- ]\d{4})\b"),
+    "national_id": re.compile(r"\b\d(?:[ -]?\d){9}\b"),
 }
 
 INJECTION = [

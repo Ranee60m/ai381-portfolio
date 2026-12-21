@@ -38,7 +38,7 @@ request = urllib.request.Request(
 with urllib.request.urlopen(request, timeout=5) as response:
     prediction = json.load(response)
 print("/predict", prediction)
-if prediction["model_version"] != version or not 0 <= prediction["churn_probability"] <= 1:
+if prediction["model_version"] != version or prediction["churn_probability"] != 0.781:
     sys.exit("Unexpected prediction")
 PY
 

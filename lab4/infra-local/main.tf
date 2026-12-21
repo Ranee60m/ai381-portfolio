@@ -22,6 +22,14 @@ resource "docker_network" "lab" {
 resource "docker_image" "api" {
   name         = "${var.image}:${var.image_tag}"
   keep_locally = true
+
+  # Fail before creating the container if the selected tag resolves to another build.
+  lifecycle {
+    postcondition {
+      condition     = self.repo_digest == "${var.image}@${var.image_digest}"
+      error_message = "The local image digest differs from the reviewed GHCR release."
+    }
+  }
 }
 
 resource "docker_container" "api" {

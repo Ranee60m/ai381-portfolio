@@ -5,7 +5,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: lab4-plan-${{ github.event.pull_request.number }}
@@ -16,6 +15,8 @@ jobs:
     name: Terraform checks and Docker plan
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      plan: ${{ steps.plan.outputs.text }}
     defaults:
       run:
         working-directory: lab4/infra-local
@@ -47,6 +48,7 @@ jobs:
           exit-code: "1"
 
       - name: Plan with an empty local state on the runner
+        id: plan
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -60,11 +62,25 @@ jobs:
             echo '```'
           } > plan.txt
           cat plan.txt >> "$GITHUB_STEP_SUMMARY"
+          # Encode the whole plan as a single output, including any newlines.
+          echo "text=$(jq -Rsc . plan.txt)" >> "$GITHUB_OUTPUT"
 
-      - name: Post the plan to the pull request
-        # Forks and Dependabot get a read-only token and can read the job summary.
-        if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+  comment:
+    name: Post the Terraform plan
+    needs: terraform
+    # Forks and Dependabot have a read-only token. The job summary is still available.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write
+    steps:
+      # Never check out or execute PR code in the job that can post comments.
+      - name: Publish the plan for this revision
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file plan.txt
+          PLAN: ${{ fromJSON(needs.terraform.outputs.plan) }}
+        run: |
+          test -n "$PLAN"
+          printf '%s' "$PLAN" | gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file -

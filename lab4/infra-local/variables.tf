@@ -42,6 +42,17 @@ variable "image_tag" {
   }
 }
 
+variable "image_digest" {
+  description = "Expected GHCR manifest digest. Review this together with the short build tag."
+  type        = string
+  default     = "sha256:9f9e4c9a715b78ab8c1258fb1f51de631b016b2c5745e412bd0ec67ff59f2ee6"
+
+  validation {
+    condition     = can(regex("^sha256:[0-9a-f]{64}$", var.image_digest))
+    error_message = "Use the sha256 digest of the published image."
+  }
+}
+
 variable "memory_mb" {
   description = "Memory limit in MiB. The combined memory and swap limit is set to the same value."
   type        = number

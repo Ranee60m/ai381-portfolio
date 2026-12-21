@@ -2,7 +2,7 @@
 
 The Wadi Telecom assistant answers policy questions in English and Arabic. For a customer-specific prediction, Qwen can call the [Lab 5 FastAPI service](../lab5/deploy/image/main.py) over HTTP. That service loads the [Lab 3 champion](../lab3/artifacts/champion.json). The language model never loads the classifier.
 
-[Measurements and cost](COST.md) · [Image run](https://github.com/Ranee60m/ai381-portfolio/actions/runs/50875073067) · [MLflow trace](reports/trace-agent.png) · [Golden report](reports/llm_eval.json) · [CI gate](../.github/workflows/llm-eval.yml) · [Grafana](reports/dashboard.png)
+[Measurements and cost](COST.md) · [Image run](https://github.com/Ranee60m/ai381-portfolio/actions/runs/50875073067) · [MLflow trace](reports/trace-agent.png) · [Evaluation reports](reports/README.md) · [CI gate](../.github/workflows/llm-eval.yml) · [Grafana](reports/dashboard.png)
 
 ## Start the local services
 

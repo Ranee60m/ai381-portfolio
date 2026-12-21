@@ -28,3 +28,35 @@ def test_agent_calls_the_churn_tool(monkeypatch):
     out = agent.answer("Will a month-to-month fiber customer with 5 months tenure leave?", client=FakeClient())
     assert out["tool_calls"][0]["name"] == "predict_churn"
     assert "0.71" in out["answer"]
+
+
+def test_unavailable_predictor_cannot_produce_a_successful_call(monkeypatch):
+    def offline(**_):
+        raise ConnectionError
+
+    monkeypatch.setattr(agent, "predict_churn", offline)
+    out = agent.answer("Will this customer leave?", client=FakeClient())
+    assert "could not" in out["answer"]
+    assert not out["tool_calls"]
+
+
+def test_unknown_tool_is_never_dispatched(monkeypatch):
+    class BadClient(FakeClient):
+        def _create(self, **kwargs):
+            reply = super()._create(**kwargs)
+            reply.choices[0].message.tool_calls[0].function.name = "unknown"
+            return reply
+
+    def forbidden(**_):
+        raise AssertionError("unexpected network request")
+
+    monkeypatch.setattr(agent, "predict_churn", forbidden)
+    out = agent.answer("Will this customer leave?", client=BadClient())
+    assert not out["tool_calls"]
+
+
+def test_bad_citation_is_only_repaired_when_the_text_is_supported():
+    hits = retrieve("How long are predictions kept for monitoring before deletion?")
+    answer = "Predictions are kept for 90 days for monitoring and then deleted."
+    assert agent.check_citation(answer + " [Source: file.md]", hits) == answer + " [Source: 05_privacy.md]"
+    assert agent.check_citation("Unsupported. [Source: unrelated.md]", hits) == "Unsupported."

@@ -85,6 +85,20 @@ def strip_thinking(text: str) -> str:
     return re.sub(r"<think>.*?</think>", "", text or "", flags=re.DOTALL).strip()
 
 
+def check_citation(text, hits):
+    """Keep valid citations. Only infer a missing source from a verbatim match."""
+    citation = re.search(r"\[(?:Source|المصدر):\s*([^\]]+)\]\s*$", text, re.IGNORECASE)
+    if not citation or citation[1].strip() in {hit.source for hit in hits}:
+        return text
+    body = text[: citation.start()].strip()
+    normalized = " ".join(body.casefold().split())
+    for hit in hits:
+        if normalized and normalized in " ".join(hit.text.casefold().split()):
+            return f"{body} [Source: {hit.source}]"
+    # The result already lists all retrieved files in its structured sources field.
+    return body
+
+
 @trace("RETRIEVER")
 def retrieve(question: str):
     return _retrieve(question)
@@ -133,7 +147,8 @@ def run_agent(question, client, model):
         )
         msg = reply.choices[0].message
         if not msg.tool_calls:
-            return {"answer": strip_thinking(msg.content), "sources": sources, "tool_calls": tool_calls}
+            text = strip_thinking(msg.content)
+            return {"answer": check_citation(text, hits), "sources": sources, "tool_calls": tool_calls}
         if not can_call or len(msg.tool_calls) != 1:
             break
         call = msg.tool_calls[0]

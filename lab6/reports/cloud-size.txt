@@ -1,0 +1,13 @@
+https://github.com/Ranee60m/ai381-portfolio/actions/runs/50875073067/job/157031734498
+Selected output from publishing, pulling and running the container at http://localhost:8003/v1
+
+2026-12-21T19:00:39.0467379Z 71e6db2: digest: sha256:d93a96dacb087205043c3d9297eb06bf81d13ddc9c8c46f409872ee0d273c42a size: 1302
+2026-12-21T19:00:39.8105355Z Digest: sha256:d93a96dacb087205043c3d9297eb06bf81d13ddc9c8c46f409872ee0d273c42a
+2026-12-21T19:00:39.8106313Z Status: Image is up to date for ghcr.io/ranee60m/ai381-portfolio-llm:71e6db2
+2026-12-21T19:00:39.8112081Z ghcr.io/ranee60m/ai381-portfolio-llm:71e6db2
+2026-12-21T19:00:43.8663251Z {"object":"list","data":[{"id":"qwen2.5:3b","object":"model","created":1797879550,"owned_by":"library"}]}
+2026-12-21T19:00:47.7622569Z Ready after 4044 ms. First answer after 7927 ms.
+2026-12-21T19:00:47.7751902Z NanoCPUs=2000000000 Memory=4294967296 Image=sha256:d93a96dacb087205043c3d9297eb06bf81d13ddc9c8c46f409872ee0d273c42a
+2026-12-21T19:03:19.4918149Z | Concurrency | TTFT median (s) | TTFT worst (s) | Tokens/s (all requests) | $ per 1M tokens |
+2026-12-21T19:03:19.4919086Z | 1 | 0.11 | 0.11 | 9.402 | 6.38 |
+2026-12-21T19:03:19.4919415Z | 4 | 16.52 | 16.79 | 12.155 | 4.94 |

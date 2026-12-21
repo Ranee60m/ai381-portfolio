@@ -1,0 +1,9 @@
+# From lab6, run bash monitoring/install.sh after the Lab 5 setup.
+prometheus:
+  prometheusSpec:
+    additionalScrapeConfigs:
+      - job_name: llm-gateway
+        metrics_path: /metrics
+        scrape_interval: 15s
+        static_configs:
+          - targets: ["host.minikube.internal:8001"]

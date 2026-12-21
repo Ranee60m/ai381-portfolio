@@ -2,7 +2,7 @@ name: llm-image
 on:
   workflow_dispatch:
   push:
-    branches: [lab6, main]
+    branches: [main]
     paths: ['lab6/llm/Dockerfile', 'lab6/cloud-size.sh', '.github/workflows/llm-image.yml']
 permissions:
   contents: read
@@ -26,14 +26,7 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          if ! docker push "$IMAGE"; then
-            # Some accounts allow writes only to the portfolio's existing package.
-            fallback="ghcr.io/${GITHUB_REPOSITORY,,}:llm-${GITHUB_SHA::7}"
-            docker tag "$IMAGE" "$fallback"
-            docker push "$fallback"
-            echo "IMAGE=$fallback" >> "$GITHUB_ENV"
-            IMAGE=$fallback
-          fi
+          docker push "$IMAGE"
           echo "### Option B · `$IMAGE`" >> "$GITHUB_STEP_SUMMARY"
       - name: Pull the published image and measure at 2 vCPU and 4 GiB
         run: |

@@ -1,0 +1,16 @@
+# Keep the provider lock file. State and plans can contain sensitive values.
+.terraform/
+*.tfstate*
+.terraform.tfstate.lock.info
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan*
+plan.txt
+crash*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc

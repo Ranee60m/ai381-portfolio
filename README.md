@@ -11,6 +11,10 @@ cd lab5
 bash deploy/setup.sh
 ```
 
+## Lab 4 — Your Cloud as Code (Terraform)
+
+[Run the Lab 3 champion with Terraform and Docker](lab4/README.md) · [Infrastructure](lab4/infra-local/) · [Pull request checks](.github/workflows/terraform-local.yml)
+
 ## Lab 3 — Tracked, Gated and Shipped (local Docker)
 
 The completed Lab 3 lives in [lab3/](lab3/README.md). Lab 2 remains in its existing folder.
